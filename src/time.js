@@ -39,6 +39,7 @@ export function toInstant(date, minute, tz) {
   return new Date(guess);
 }
 
-export const longDate = (date) =>
-  new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
+const LOCALES = { ru: 'ru-RU', cs: 'cs-CZ', en: 'en-GB' };
+export const longDate = (date, lang) =>
+  new Intl.DateTimeFormat(LOCALES[lang], { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
     .format(new Date(`${date}T00:00:00Z`));

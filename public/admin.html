@@ -4,73 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Админка записи</title>
+<title>Nikanails</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
 <form class="login" id="login" hidden>
-  <h1>Вход в админку</h1>
-  <label class="field">Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+  <div class="langs"></div>
+  <h1><img src="icon.svg" alt="" width="30" height="30"> <span data-t="login_title"></span></h1>
+  <label class="field"><span data-t="password"></span> <input name="password" type="password" autocomplete="current-password" required></label>
   <p class="error" id="login-error" role="alert" hidden></p>
-  <button class="primary">Войти</button>
+  <button class="primary" data-t="login"></button>
 </form>
 
 <div class="admin" id="admin" hidden>
   <header class="top">
-    <h1>Расписание</h1>
-    <nav><a href="/">Открыть сайт</a> <button class="quiet" id="logout">Выйти</button></nav>
+    <h1><img src="icon.svg" alt="" width="30" height="30"> <span data-t="schedule"></span></h1>
+    <nav><div class="langs"></div> <a href="/" data-t="open_site"></a> <button class="quiet" id="logout" data-t="logout"></button></nav>
   </header>
   <div id="setup"></div>
   <p class="error" id="error" role="alert" hidden></p>
 
   <div class="columns">
-    <section aria-label="Часы для записи">
+    <section class="panel" data-t-label="hours_label">
       <div class="week-nav">
-        <button class="round" id="prev" aria-label="Предыдущая неделя">‹</button>
+        <button class="round" id="prev" data-t-label="prev_week">‹</button>
         <h2 id="week-title" aria-live="polite"></h2>
-        <button class="round" id="next" aria-label="Следующая неделя">›</button>
-        <button class="quiet" id="today">Эта неделя</button>
+        <button class="round" id="next" data-t-label="next_week">›</button>
+        <button class="quiet" id="today" data-t="this_week"></button>
       </div>
-      <p class="hint">Нажмите на клетку, чтобы открыть или закрыть полчаса. Мышкой можно провести по нескольким клеткам. Нажатие на день открывает его с 10:00 до 18:00 или закрывает целиком.</p>
+      <p class="hint" data-t="grid_help"></p>
       <div class="grid" id="grid"></div>
-      <div class="legend"><span class="open">открыто</span><span class="closed">закрыто</span><span class="busy">запись</span></div>
-      <button class="quiet" id="copy">Повторить эти часы на следующей неделе</button>
+      <div class="legend"><span class="open" data-t="open"></span><span class="closed" data-t="closed"></span><span class="busy" data-t="busy"></span></div>
+      <button class="quiet" id="copy" data-t="copy_week"></button>
     </section>
 
-    <section aria-labelledby="t-up">
-      <h2 id="t-up">Ближайшие записи</h2>
+    <div class="side">
+    <section class="panel" aria-labelledby="t-up">
+      <h2 id="t-up" data-t="upcoming"></h2>
       <ul class="upcoming" id="upcoming"></ul>
-      <h2 class="services-title">Услуги</h2>
-      <ul id="services"></ul>
-      <button class="quiet" id="add-service">Добавить услугу</button>
     </section>
+    <section class="panel" aria-labelledby="t-sv">
+      <h2 id="t-sv" data-t="services"></h2>
+      <ul id="services"></ul>
+      <button class="primary" id="add-service" data-t="add_service"></button>
+    </section>
+    </div>
   </div>
 </div>
 
 <dialog id="booking-dialog" aria-labelledby="bd-title">
+  <button type="button" class="x" data-close data-t-label="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   <h2 id="bd-title"></h2>
   <div id="bd-body"></div>
   <p class="error" id="bd-error" role="alert" hidden></p>
-  <div class="actions"><button class="primary" id="bd-close">Закрыть</button><button class="quiet" id="bd-cancel">Отменить запись</button></div>
+  <div class="actions"><button class="quiet" id="bd-cancel"></button></div>
 </dialog>
 
 <dialog id="service-dialog" aria-labelledby="sd-title">
+  <button type="button" class="x" data-close data-t-label="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   <form id="service-form">
     <h2 id="sd-title"></h2>
-    <label class="field">Название <input name="name" required maxlength="80"></label>
-    <label class="field">Длительность в минутах <input name="duration" type="number" min="30" max="600" step="30" required></label>
-    <label class="field">Цена, например «40 €» <input name="price" maxlength="40"></label>
+    <label class="field"><span data-t="name_ru"></span> <input name="name_ru" maxlength="80" autofocus></label>
+    <label class="field"><span data-t="name_cs"></span> <input name="name_cs" maxlength="80"></label>
+    <label class="field"><span data-t="name_en"></span> <input name="name_en" maxlength="80"></label>
+    <p class="hint" data-t="names_help"></p>
+    <label class="field"><span data-t="duration"></span> <input name="duration" type="number" min="30" max="600" step="30" required></label>
+    <label class="field"><span data-t="price"></span> <input name="price" maxlength="40"></label>
     <p class="error" id="sd-error" role="alert" hidden></p>
-    <div class="actions"><button class="primary">Сохранить</button><button type="button" class="quiet" id="sd-close">Не сохранять</button><button type="button" class="quiet" id="sd-remove">Удалить услугу</button></div>
+    <div class="actions"><button class="primary" data-t="save"></button><button type="button" class="quiet" id="sd-remove" data-t="remove_service"></button></div>
   </form>
 </dialog>
 
 <dialog id="copy-dialog" aria-labelledby="cd-title">
-  <h2 id="cd-title">Заменить часы следующей недели?</h2>
-  <p>На следующей неделе уже есть открытые часы. Они заменятся часами этой недели. Записи клиентов останутся.</p>
-  <div class="actions"><button class="primary" id="cd-yes">Заменить</button><button class="quiet" id="cd-no">Оставить как есть</button></div>
+  <button type="button" class="x" data-close data-t-label="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  <h2 id="cd-title" data-t="copy_title"></h2>
+  <p data-t="copy_text"></p>
+  <div class="actions"><button class="primary" id="cd-yes" data-t="replace"></button><button class="quiet" id="cd-no" data-close data-t="keep"></button></div>
 </dialog>
 <script type="module" src="admin.js"></script>
 </body>

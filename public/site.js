@@ -1,7 +1,14 @@
 import { $, api, duration, el, fmtDate, hhmm, longDate } from './common.js';
+import { errorText, lang, pick, setupLanguage, t } from './i18n.js';
+
+// Цвет и его тёмный вариант для наведения. Белый текст читается на каждом.
+const COLORS = {
+  cherry: ['#bf0f3c', '#8d0729'], plum: ['#7a2463', '#551546'], cobalt: ['#2f45b8', '#1f2f86'],
+  petrol: ['#0f6670', '#0a474e'], cocoa: ['#7a3b2a', '#562518'],
+};
 
 const FIRST_DAYS = 10;
-const state = { service: null, days: {}, date: null, start: null, all: false };
+const state = { service: null, days: {}, date: null, start: null, all: false, services: [], studio: null, booked: null, status: 'loading' };
 let request = 0;
 
 function press(box, button) {
@@ -10,8 +17,8 @@ function press(box, button) {
 
 function showDays() {
   const dates = Object.keys(state.days);
-  $('empty').hidden = dates.length > 0;
-  $('empty').textContent = 'Свободного времени для этой услуги пока нет. Загляните позже или выберите другую услугу.';
+  $('empty').hidden = !state.status;
+  if (state.status) $('empty').textContent = t(state.status);
   const shown = state.all ? dates : dates.slice(0, FIRST_DAYS);
   if (state.date && !shown.includes(state.date)) shown.push(state.date);
   $('days').replaceChildren(...shown.map((date) => el('button', {
@@ -25,10 +32,10 @@ function showDays() {
 function showTimes() {
   $('times').hidden = !state.date;
   if (state.date) {
-    $('times-title').textContent = `Время, ${longDate(state.date)}`;
+    $('times-title').textContent = t('time_on', { date: longDate(state.date) });
     $('nails').replaceChildren(...state.days[state.date].map((start) => el('button', {
       class: 'nail', type: 'button', 'aria-pressed': String(start === state.start),
-      onclick: (e) => { state.start = start; press($('nails'), e.currentTarget); showForm(); },
+      onclick: (e) => { state.start = start; $('error').hidden = true; press($('nails'), e.currentTarget); showForm(); },
     }, hhmm(start))));
   }
   showForm();
@@ -37,8 +44,9 @@ function showTimes() {
 function showForm() {
   $('form').hidden = state.start === null;
   if (state.start === null) return;
-  $('error').hidden = true;
-  $('summary').textContent = `${state.service.name}, ${fmtDate(state.date, { day: 'numeric', month: 'long' })} в ${hhmm(state.start)}`;
+  $('summary').textContent = t('summary', {
+    service: pick(state.service.names), date: fmtDate(state.date, { day: 'numeric', month: 'long' }), time: hhmm(state.start),
+  });
 }
 
 async function loadDays() {
@@ -47,6 +55,7 @@ async function loadDays() {
     const days = await api(`/api/availability?service=${state.service.id}`);
     if (mine !== request) return;
     state.days = days;
+    state.status = Object.keys(days).length ? '' : 'no_times';
     // День и время сохраняются, если подходят и новой услуге.
     if (!days[state.date]) state.date = null;
     if (!days[state.date]?.includes(state.start)) state.start = null;
@@ -54,16 +63,67 @@ async function loadDays() {
     showTimes();
   } catch (e) {
     if (mine !== request) return;
-    $('empty').hidden = false;
-    $('empty').textContent = e.message;
+    state.status = `err_${e.code}`;
+    showDays();
   }
 }
 
-function showServices(services) {
-  $('services').replaceChildren(...services.map((s) => el('label', { class: 'service' },
+function showServices() {
+  $('services').replaceChildren(...state.services.map((s) => el('label', { class: 'service' },
     el('input', { type: 'radio', name: 'service', checked: s === state.service, onchange: () => { state.service = s; loadDays(); } }),
-    el('b', {}, s.name), s.price && el('span', { class: 'price' }, s.price),
+    el('b', {}, pick(s.names)), s.price && el('span', { class: 'price' }, s.price),
     el('span', { class: 'hint' }, duration(s.duration)))));
+}
+
+function showDone() {
+  const b = state.booked;
+  $('done-text').textContent = `${pick(b.names)}, ${longDate(b.date)}, ${hhmm(b.start)}–${hhmm(b.start + b.duration)}.`;
+  $('done-mail').hidden = !b.emailed;
+}
+
+function setColor(name) {
+  const [main, deep] = COLORS[name];
+  document.documentElement.style.setProperty('--lacquer', main);
+  document.documentElement.style.setProperty('--lacquer-deep', deep);
+  for (const b of $('bottles').children) b.setAttribute('aria-pressed', b.dataset.color === name);
+}
+
+function showBottles() {
+  const svg = (tag, attrs) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  $('bottles').replaceChildren(...Object.entries(COLORS).map(([name, [main]]) => {
+    const art = svg('svg', { viewBox: '0 0 46 92', 'aria-hidden': 'true' });
+    art.append(
+      svg('path', { d: 'M16 4a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4l2 38H14z', fill: '#23203f' }),
+      svg('path', { d: 'M13 42h20v7c8 3 13 9 13 18v17a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V67c0-9 5-15 13-18z', fill: main }),
+      svg('path', { d: 'M9 64v16', stroke: '#fff', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: '.55' }),
+      svg('path', { d: 'M20 7v26', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: '.35' }),
+    );
+    const b = el('button', { class: 'bottle', type: 'button', 'data-color': name, 'aria-pressed': 'false',
+      onclick: () => {
+        setColor(name);
+        try { localStorage.setItem('color', name); } catch { /* хранилище закрыто */ }
+      } });
+    b.append(art);
+    return b;
+  }));
+  let saved = 'cherry';
+  try { saved = localStorage.getItem('color') ?? saved; } catch { /* хранилище закрыто */ }
+  setColor(Object.hasOwn(COLORS, saved) ? saved : 'cherry');
+}
+
+// Перерисовывает всё, что зависит от языка. Выбор и заполненная форма остаются.
+function redraw() {
+  document.title = state.studio ? `${state.studio.name}: ${t('title')}` : t('title');
+  for (const b of $('bottles').children) { b.title = t(`color_${b.dataset.color}`); b.setAttribute('aria-label', b.title); }
+  if (!$('error').hidden) $('error').textContent = errorText($('error').dataset.code);
+  showServices();
+  showDays();
+  showTimes();
+  if (state.booked) showDone();
 }
 
 $('more').addEventListener('click', () => { state.all = true; showDays(); });
@@ -75,10 +135,10 @@ $('form').addEventListener('submit', async (e) => {
   $('error').hidden = true;
   try {
     const b = await api('/api/book', {
-      ...Object.fromEntries(new FormData(e.target)), serviceId: state.service.id, date: state.date, start: state.start,
+      ...Object.fromEntries(new FormData(e.target)), serviceId: state.service.id, date: state.date, start: state.start, lang,
     });
-    $('done-text').textContent = `${b.service}, ${longDate(b.date)}, ${hhmm(b.start)}–${hhmm(b.start + b.duration)}.`;
-    $('done-mail').hidden = !b.emailed;
+    state.booked = b;
+    showDone();
     $('booking').hidden = true;
     $('done').hidden = false;
     scrollTo(0, 0);
@@ -86,11 +146,12 @@ $('form').addEventListener('submit', async (e) => {
   } catch (err) {
     if (err.status === 409) {
       await loadDays();
-      $('empty').hidden = false;
-      $('empty').textContent = err.message;
+      state.status = 'err_time_taken';
+      showDays();
       $('empty').scrollIntoView({ block: 'center' });
     } else {
-      $('error').textContent = err.message;
+      $('error').dataset.code = err.code ?? 'server';
+      $('error').textContent = errorText($('error').dataset.code);
       $('error').hidden = false;
     }
   } finally { button.disabled = false; }
@@ -103,17 +164,22 @@ $('again').addEventListener('click', () => {
   loadDays();
 });
 
+showBottles();
+setupLanguage(redraw);
+redraw();
+
 try {
   const { studio, services } = await api('/api/info');
+  Object.assign(state, { studio, services, service: services[0] ?? null });
   $('brand').textContent = studio.name;
-  document.title = `${studio.name}: запись на маникюр и педикюр`;
   $('contacts').append(...[
     studio.address && el('span', {}, studio.address),
     studio.phone && el('a', { href: `tel:${studio.phone.replace(/[^\d+]/g, '')}` }, studio.phone),
   ].filter(Boolean));
-  if (services.length) {
-    state.service = services[0];
-    showServices(services);
-    await loadDays();
-  } else $('empty').textContent = 'Онлайн-запись пока закрыта.';
-} catch (e) { $('empty').textContent = e.message; }
+  if (!services.length) state.status = 'no_services';
+  redraw();
+  if (services.length) await loadDays();
+} catch (e) {
+  state.status = `err_${e.code ?? 'server'}`;
+  redraw();
+}

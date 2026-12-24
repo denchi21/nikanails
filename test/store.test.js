@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { openStore } from '../src/store.js';
 import { createSync } from '../src/sync.js';
@@ -7,11 +11,11 @@ import { toInstant, toLocal } from '../src/time.js';
 const tz = 'Europe/Berlin';
 const D = '2026-12-28';
 const cells = (from, to, date = D) => Array.from({ length: (to - from) / 30 }, (_, i) => ({ date, minute: from + i * 30 }));
-const client = { name: 'Анна', phone: '+49 170 0000000', email: 'a@example.com', note: '' };
+const client = { name: 'Анна', phone: '+49 170 0000000', email: 'a@example.com', note: '', lang: 'cs' };
 
 function setup(now = '2026-12-27T08:00:00Z') {
   const store = openStore(':memory:', { tz, minNoticeHours: 3, now: () => new Date(now) });
-  store.saveService({ name: 'Тест', duration: 90, price: '40 €' });
+  store.saveService({ names: { ru: 'Тест' }, duration: 90, price: '40 €' });
   return { store, id: store.services().at(-1).id };
 }
 
@@ -28,7 +32,7 @@ test('одно время нельзя занять дважды, отмена �
   const { store, id } = setup();
   store.setCells(cells(600, 780), true);
   const b = store.book({ ...client, serviceId: id, date: D, start: 630 });
-  assert.throws(() => store.book({ ...client, serviceId: id, date: D, start: 660 }), /заняли/);
+  assert.throws(() => store.book({ ...client, serviceId: id, date: D, start: 660 }), /time_taken/);
   assert.deepEqual(store.availability(id), {});
   store.cancel(b.id);
   assert.equal(store.availability(id)[D].length, 4);
@@ -78,4 +82,29 @@ test('письма и календарь: повтор после сбоя бе�
   await sync();
   await sync();
   assert.deepEqual(sent.slice(3), ['remove', 'cancelled']);
+});
+
+test('база первой версии получает переводы и не теряет записи', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nika-'));
+  const file = join(dir, 'old.db');
+  const old = new DatabaseSync(file);
+  old.exec(`
+    CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT NOT NULL, duration INTEGER NOT NULL, price TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE bookings (id TEXT PRIMARY KEY, date TEXT NOT NULL, start INTEGER NOT NULL, duration INTEGER NOT NULL,
+      service TEXT NOT NULL, price TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL, note TEXT NOT NULL,
+      cancelled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, owner_mail INTEGER NOT NULL DEFAULT 0, client_mail INTEGER NOT NULL DEFAULT 0,
+      cancel_mail INTEGER NOT NULL DEFAULT 0, in_calendar INTEGER NOT NULL DEFAULT 0, sync_error TEXT NOT NULL DEFAULT '');
+    INSERT INTO services (name, duration, price) VALUES ('Педикюр', 90, '900 Kč'), ('Своя услуга', 60, '');
+    INSERT INTO bookings (id, date, start, duration, service, price, name, phone, email, note, created_at)
+      VALUES ('b1', '${D}', 600, 90, 'Педикюр', '', 'Анна', '1234567', '', '', '2026-12-24T00:00:00Z');
+    PRAGMA user_version = 1;
+  `);
+  old.close();
+  for (let i = 0; i < 2; i++) { // второй запуск ничего не меняет
+    const store = openStore(file, { tz, minNoticeHours: 3, now: () => new Date('2026-12-27T08:00:00Z') });
+    assert.deepEqual(store.services().map((s) => [s.names.cs, s.names.ru, s.price]), [['Pedikúra', 'Педикюр', '900 Kč'], [undefined, 'Своя услуга', '']]);
+    assert.equal(store.upcoming()[0].names.en, 'Pedicure');
+    store.close();
+  }
+  rmSync(dir, { recursive: true });
 });

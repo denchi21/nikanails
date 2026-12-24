@@ -1,4 +1,5 @@
 import { $, api, duration, el, fmtDate, hhmm, longDate } from './common.js';
+import { errorText, pick, setupLanguage, t } from './i18n.js';
 
 const FROM = 8 * 60, TO = 21 * 60, STEP = 30;
 const DAY_OPEN = 10 * 60, DAY_CLOSE = 18 * 60;
@@ -37,12 +38,14 @@ async function load() {
   } catch (e) { if (mine === loading) { if (e.status !== 401) $('admin').hidden = false; fail(e); } }
 }
 
+const syncError = (b) => b.sync_error.split('; ').map(errorText).join('; ');
+
 function drawSetup() {
   const notes = [];
-  if (!data.mailReady) notes.push('Письма о записях пока не отправляются: почта не настроена. Заполните SMTP_USER и SMTP_PASS в файле .env.');
-  if (!data.calendarReady) notes.push('Записи пока не попадают в Google Календарь. Как его подключить, написано в README.');
+  if (!data.mailReady) notes.push(t('setup_mail'));
+  if (!data.calendarReady) notes.push(t('setup_calendar'));
   const failed = data.upcoming.find((b) => b.sync_error);
-  if (failed) notes.push(`Не всё отправилось для записи «${failed.name}»: ${failed.sync_error}. Сайт повторяет попытку каждые 5 минут.`);
+  if (failed) notes.push(t('sync_failed', { name: failed.name, error: syncError(failed) }));
   $('setup').replaceChildren(...notes.map((n) => el('p', { class: 'notice' }, n)));
 }
 
@@ -59,7 +62,7 @@ function drawGrid() {
     const past = date < data.now.date;
     nodes.push(el('button', {
       class: `head${date === data.now.date ? ' today' : ''}`, style: `grid-area: 1 / ${i + 2}`, disabled: past,
-      'aria-label': `${longDate(date)}: открыть или закрыть весь день`, onclick: () => toggleDay(date, from, to),
+      'aria-label': t('toggle_day', { date: longDate(date) }), onclick: () => toggleDay(date, from, to),
     }, el('span', {}, fmtDate(date, { weekday: 'short' })), el('b', {}, String(Number(date.slice(8))))));
     for (const c of range(date, from, to)) {
       if (busy.has(key(c))) continue;
@@ -73,7 +76,7 @@ function drawGrid() {
     nodes.push(el('button', {
       class: 'appt', style: `grid-area: ${line(b.start)} / ${days.indexOf(b.date) + 2} / span ${b.duration / STEP}`,
       onclick: () => showBooking(b),
-    }, el('b', {}, hhmm(b.start)), el('span', {}, b.name), el('span', {}, b.service)));
+    }, el('b', {}, hhmm(b.start)), el('span', {}, b.name), el('span', {}, pick(b.names))));
   }
   $('grid').replaceChildren(...nodes);
   const a = fmtDate(days[0], { day: 'numeric', month: 'long' }), z = fmtDate(days[6], { day: 'numeric', month: 'long' });
@@ -85,7 +88,7 @@ function paint(cell) {
   const on = open.has(cell.dataset.key);
   cell.classList.toggle('open', on);
   cell.setAttribute('aria-pressed', on);
-  const label = `${fmtDate(date, { weekday: 'short', day: 'numeric' })}, ${hhmm(Number(minute))}, ${on ? 'открыто' : 'закрыто'}`;
+  const label = `${fmtDate(date, { weekday: 'short', day: 'numeric' })}, ${hhmm(Number(minute))}, ${t(on ? 'open' : 'closed')}`;
   cell.setAttribute('aria-label', label);
   cell.title = label;
 }
@@ -95,11 +98,11 @@ function draw() {
   drawGrid();
   $('upcoming').replaceChildren(...(data.upcoming.length
     ? data.upcoming.map((b) => el('li', {}, el('button', { class: 'row', onclick: () => showBooking(b) },
-      el('b', {}, `${fmtDate(b.date, { weekday: 'short', day: 'numeric', month: 'long' })}, ${hhmm(b.start)}`),
-      `${b.name}, ${b.service}`)))
-    : [el('li', { class: 'hint' }, 'Пока никто не записан. Откройте время в расписании, и оно сразу появится на сайте.')]));
+      el('span', { class: 'date' }, el('strong', {}, String(Number(b.date.slice(8)))), fmtDate(b.date, { month: 'short' }).replace('.', '')),
+      el('span', {}, el('b', {}, `${fmtDate(b.date, { weekday: 'short' })} ${hhmm(b.start)}, ${b.name}`), pick(b.names)))))
+    : [el('li', { class: 'hint' }, t('no_bookings'))]));
   $('services').replaceChildren(...data.services.map((s) => el('li', {}, el('button', { class: 'row', onclick: () => editService(s) },
-    el('b', {}, s.name), [duration(s.duration), s.price || 'цена не указана'].join(', ')))));
+    el('span', {}, el('b', {}, pick(s.names)), [duration(s.duration), s.price || t('no_price')].join(', '))))));
 }
 
 // --- открыть и закрыть время ---
@@ -154,6 +157,20 @@ grid.addEventListener('click', (e) => {
   if (cell && performance.now() - brushedAt > 100) setCells([parse(cell)], !open.has(cell.dataset.key));
 });
 
+// --- окна: закрываются крестиком, Esc и нажатием мимо ---
+
+for (const dialog of document.querySelectorAll('dialog')) {
+  const outside = (e) => {
+    const r = dialog.getBoundingClientRect();
+    return e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  // Нажатие должно начаться снаружи: выделение текста, уведённое за край, окно не закроет.
+  let armed = false;
+  dialog.addEventListener('pointerdown', (e) => { armed = outside(e); });
+  dialog.addEventListener('click', (e) => { if (armed && outside(e)) dialog.close(); });
+  for (const b of dialog.querySelectorAll('[data-close]')) b.addEventListener('click', () => dialog.close());
+}
+
 // --- недели ---
 
 const go = (date) => { monday = date; load(); };
@@ -172,7 +189,6 @@ $('copy').addEventListener('click', async () => {
   } catch (e) { fail(e); }
 });
 $('cd-yes').addEventListener('click', () => { $('copy-dialog').close(); copyWeek(); });
-$('cd-no').addEventListener('click', () => $('copy-dialog').close());
 
 // --- запись ---
 
@@ -182,25 +198,24 @@ function showBooking(b) {
   confirming = false;
   $('bd-title').textContent = b.name;
   $('bd-error').hidden = true;
-  $('bd-cancel').textContent = 'Отменить запись';
+  $('bd-cancel').textContent = t('cancel_booking');
   $('bd-body').replaceChildren(...[
     el('p', {}, `${longDate(b.date)}, ${hhmm(b.start)}–${hhmm(b.start + b.duration)}`),
-    el('p', {}, [b.service, b.price].filter(Boolean).join(', ')),
+    el('p', {}, [pick(b.names), b.price].filter(Boolean).join(', ')),
     el('p', {}, el('a', { href: `tel:${b.phone.replace(/[^\d+]/g, '')}` }, b.phone)),
     b.email && el('p', {}, el('a', { href: `mailto:${b.email}` }, b.email)),
-    b.note && el('p', {}, `Пожелания: ${b.note}`),
-    b.sync_error && el('p', { class: 'error' }, `Не отправилось: ${b.sync_error}`),
+    b.note && el('p', {}, t('requests', { note: b.note })),
+    b.sync_error && el('p', { class: 'error' }, t('not_sent', { error: syncError(b) })),
   ].filter(Boolean));
   $('booking-dialog').showModal();
 }
-$('bd-close').addEventListener('click', () => $('booking-dialog').close());
 $('bd-cancel').addEventListener('click', async () => {
   if (!confirming) {
     confirming = true;
-    $('bd-cancel').textContent = 'Точно отменить';
+    $('bd-cancel').textContent = t('cancel_sure');
     $('bd-body').append(el('p', { class: 'error' }, current.client_mail
-      ? 'Клиент получит письмо об отмене, а время снова станет свободным.'
-      : 'Время снова станет свободным. Клиент не узнает об отмене сам, поэтому позвоните или напишите.'));
+      ? t('cancel_mail')
+      : t('cancel_no_mail')));
     return;
   }
   $('bd-cancel').disabled = true;
@@ -213,10 +228,10 @@ $('bd-cancel').addEventListener('click', async () => {
 const form = $('service-form');
 function editService(s) {
   current = s;
-  $('sd-title').textContent = s ? 'Изменить услугу' : 'Новая услуга';
+  $('sd-title').textContent = t(s ? 'edit_service' : 'new_service');
   $('sd-remove').hidden = !s;
   $('sd-error').hidden = true;
-  form.elements.name.value = s?.name ?? '';
+  for (const l of ['ru', 'cs', 'en']) form.elements[`name_${l}`].value = s?.names[l] ?? '';
   form.elements.duration.value = s?.duration ?? 60;
   form.elements.price.value = s?.price ?? '';
   $('service-dialog').showModal();
@@ -229,7 +244,6 @@ form.addEventListener('submit', (e) => {
   saveService('/api/admin/service', { ...Object.fromEntries(new FormData(form)), id: current?.id });
 });
 $('sd-remove').addEventListener('click', () => saveService('/api/admin/service-remove', { id: current.id }));
-$('sd-close').addEventListener('click', () => $('service-dialog').close());
 $('add-service').addEventListener('click', () => editService(null));
 
 // --- вход ---
@@ -251,4 +265,12 @@ $('logout').addEventListener('click', async () => {
 setInterval(() => {
   if (!$('admin').hidden && !document.hidden && !brush && !document.querySelector('dialog[open]')) load();
 }, 60000);
+
+function redraw() {
+  document.title = t('admin_title');
+  $('error').hidden = $('login-error').hidden = true;
+  if (data) draw();
+}
+setupLanguage(redraw);
+redraw();
 load();

@@ -1,16 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { LANGS, pick } from './names.js';
 import { STEP, addDays, toLocal } from './time.js';
 
+// code переводится на язык посетителя в public/i18n.js (ключ err_<code>).
 export class UserError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
+  constructor(code, status = 400) { super(code); this.status = status; }
 }
 
 const STARTER_SERVICES = [
-  ['Маникюр без покрытия', 60, ''],
-  ['Маникюр с гель-лаком', 120, ''],
-  ['Наращивание ногтей', 180, ''],
-  ['Педикюр', 90, ''],
+  [{ ru: 'Маникюр без покрытия', cs: 'Manikúra bez lakování', en: 'Manicure without polish' }, 60],
+  [{ ru: 'Маникюр с гель-лаком', cs: 'Manikúra s gel lakem', en: 'Gel polish manicure' }, 120],
+  [{ ru: 'Наращивание ногтей', cs: 'Modeláž nehtů', en: 'Nail extensions' }, 180],
+  [{ ru: 'Педикюр', cs: 'Pedikúra', en: 'Pedicure' }, 90],
 ];
 
 export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) {
@@ -39,10 +41,31 @@ export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) 
     CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date);
   `);
 
-  if (db.prepare('PRAGMA user_version').get().user_version === 0) {
-    const add = db.prepare('INSERT INTO services (name, duration, price) VALUES (?, ?, ?)');
-    for (const s of STARTER_SERVICES) add.run(...s);
-    db.exec('PRAGMA user_version = 1');
+  const version = db.prepare('PRAGMA user_version').get().user_version;
+  if (version < 1) {
+    tx(() => {
+      const add = db.prepare('INSERT INTO services (name, duration) VALUES (?, ?)');
+      for (const [names, duration] of STARTER_SERVICES) add.run(names.ru, duration);
+      db.exec('PRAGMA user_version = 1');
+    });
+  }
+  if (version < 2) {
+    // Вторая версия: названия на трёх языках и язык клиента.
+    tx(() => {
+      db.exec(`
+        ALTER TABLE services ADD COLUMN names TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE bookings ADD COLUMN names TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE bookings ADD COLUMN lang TEXT NOT NULL DEFAULT 'ru';
+      `);
+      const known = Object.fromEntries(STARTER_SERVICES.map(([names]) => [names.ru, names]));
+      for (const [table, column] of [['services', 'name'], ['bookings', 'service']]) {
+        const set = db.prepare(`UPDATE ${table} SET names = ? WHERE id = ?`);
+        for (const r of db.prepare(`SELECT id, ${column} AS name FROM ${table}`).all()) {
+          set.run(JSON.stringify(known[r.name] ?? { ru: r.name }), r.id);
+        }
+      }
+      db.exec('PRAGMA user_version = 2');
+    });
   }
 
   function tx(fn) {
@@ -50,12 +73,13 @@ export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) 
     try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
   }
 
+  const parse = (row) => ({ ...row, names: JSON.parse(row.names) });
   const getService = (id) => db.prepare('SELECT * FROM services WHERE id = ? AND active = 1').get(id);
 
   // Возвращает { "2026-12-28": [600, 630, ...] }: время, с которого услуга помещается целиком.
   function availability(serviceId) {
     const service = getService(serviceId);
-    if (!service) throw new UserError('Такой услуги больше нет. Обновите страницу.', 404);
+    if (!service) throw new UserError('service_gone', 404);
     const from = toLocal(new Date(now().getTime() + minNoticeHours * 3600000), tz);
     const cells = db.prepare('SELECT date, minute FROM open_cells WHERE date >= ? ORDER BY date, minute').all(from.date);
     const taken = db.prepare('SELECT date, start, duration FROM bookings WHERE cancelled = 0 AND date >= ?').all(from.date);
@@ -78,47 +102,49 @@ export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) 
   return {
     close: () => db.close(),
     availability,
-    services: () => db.prepare('SELECT id, name, duration, price FROM services WHERE active = 1 ORDER BY id').all(),
+    services: () => db.prepare('SELECT id, names, duration, price FROM services WHERE active = 1 ORDER BY id').all().map(parse),
 
-    saveService({ id, name, duration, price }) {
+    saveService({ id, names, duration, price }) {
+      const name = pick(names, LANGS[0]);
       if (id) {
-        const r = db.prepare('UPDATE services SET name = ?, duration = ?, price = ? WHERE id = ? AND active = 1')
-          .run(name, duration, price, id);
-        if (!r.changes) throw new UserError('Эта услуга уже удалена.', 404);
+        const r = db.prepare('UPDATE services SET name = ?, names = ?, duration = ?, price = ? WHERE id = ? AND active = 1')
+          .run(name, JSON.stringify(names), duration, price, id);
+        if (!r.changes) throw new UserError('service_gone', 404);
       } else {
-        db.prepare('INSERT INTO services (name, duration, price) VALUES (?, ?, ?)').run(name, duration, price);
+        db.prepare('INSERT INTO services (name, names, duration, price) VALUES (?, ?, ?, ?)')
+          .run(name, JSON.stringify(names), duration, price);
       }
     },
     removeService: (id) => db.prepare('UPDATE services SET active = 0 WHERE id = ?').run(id),
 
-    book({ serviceId, date, start, name, phone, email, note }) {
+    book({ serviceId, date, start, name, phone, email, note, lang }) {
       return tx(() => {
         if (!availability(serviceId)[date]?.includes(start)) {
-          throw new UserError('Это время только что заняли или закрыли. Выберите другое.', 409);
+          throw new UserError('time_taken', 409);
         }
         const s = getService(serviceId);
         const id = randomUUID();
-        db.prepare(`INSERT INTO bookings (id, date, start, duration, service, price, name, phone, email, note, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(id, date, start, s.duration, s.name, s.price, name, phone, email, note, now().toISOString());
-        return db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+        db.prepare(`INSERT INTO bookings (id, date, start, duration, service, price, name, phone, email, note, created_at, names, lang)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(id, date, start, s.duration, s.name, s.price, name, phone, email, note, now().toISOString(), s.names, lang);
+        return parse(db.prepare('SELECT * FROM bookings WHERE id = ?').get(id));
       });
     },
 
     cancel(id) {
       const r = db.prepare(`UPDATE bookings SET cancelled = 1, sync_error = '' WHERE id = ? AND cancelled = 0`).run(id);
-      if (!r.changes) throw new UserError('Эта запись уже отменена.', 404);
+      if (!r.changes) throw new UserError('already_cancelled', 404);
     },
 
     week(from) {
       const to = addDays(from, 6);
       return {
         open: db.prepare('SELECT date, minute FROM open_cells WHERE date BETWEEN ? AND ?').all(from, to),
-        bookings: db.prepare('SELECT * FROM bookings WHERE cancelled = 0 AND date BETWEEN ? AND ? ORDER BY date, start').all(from, to),
+        bookings: db.prepare('SELECT * FROM bookings WHERE cancelled = 0 AND date BETWEEN ? AND ? ORDER BY date, start').all(from, to).map(parse),
       };
     },
     upcoming: () => db.prepare('SELECT * FROM bookings WHERE cancelled = 0 AND date >= ? ORDER BY date, start LIMIT 200')
-      .all(toLocal(now(), tz).date),
+      .all(toLocal(now(), tz).date).map(parse),
 
     setCells(cells, open) {
       const q = db.prepare(open
@@ -139,7 +165,7 @@ export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) 
     unsynced: () => db.prepare(`SELECT * FROM bookings WHERE date >= ? AND (
         (cancelled = 0 AND (owner_mail = 0 OR in_calendar = 0 OR (client_mail = 0 AND email <> '')))
         OR (cancelled = 1 AND (in_calendar = 1 OR (cancel_mail = 0 AND client_mail = 1)))
-      ) ORDER BY created_at`).all(toLocal(now(), tz).date),
+      ) ORDER BY created_at`).all(toLocal(now(), tz).date).map(parse),
     mark(id, field, value) {
       if (!['owner_mail', 'client_mail', 'cancel_mail', 'in_calendar', 'sync_error'].includes(field)) throw new Error(field);
       db.prepare(`UPDATE bookings SET ${field} = ? WHERE id = ?`).run(value, id);

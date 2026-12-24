@@ -17,7 +17,8 @@ export const config = {
   dataDir,
   port: Number(env.PORT || 3000),
   trustProxy: env.TRUST_PROXY === '1',
-  tz: env.STUDIO_TZ || 'Europe/Berlin',
+  tz: env.STUDIO_TZ || 'Europe/Prague',
+  ownerLang: ['ru', 'cs', 'en'].includes(env.OWNER_LANG) ? env.OWNER_LANG : 'ru',
   minNoticeHours: Number(env.MIN_NOTICE_HOURS || 3),
   studio: {
     name: env.STUDIO_NAME || 'Nikanails',

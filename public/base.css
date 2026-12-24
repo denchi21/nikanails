@@ -14,6 +14,7 @@
   --lacquer-deep: #8d0729;
   --nail: #f8d5d0;
   --line: #b4c3d1;
+  --alert: #8d0729;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -36,5 +37,10 @@ a { color: inherit; text-underline-offset: 3px; }
 .field input, .field textarea { width: 100%; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 11px 13px; }
 .field textarea { resize: vertical; min-height: 76px; }
 .hint { color: var(--ink-soft); font-size: .9rem; }
-.error { color: var(--lacquer-deep); font-weight: 600; }
+.error { color: var(--alert); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+html:not(.ready) body { visibility: hidden; }
+.langs { display: inline-flex; background: var(--bowl); border-radius: 999px; padding: 3px; }
+.langs button { min-width: 44px; height: 38px; border-radius: 999px; font-weight: 600; font-size: .88rem; }
+.langs button:hover { background: #fff; }
+.langs button[aria-pressed=true] { background: var(--ink); color: #fff; }

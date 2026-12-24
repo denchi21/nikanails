@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { calendarReady, config, mailReady } from './config.js';
 import * as calendar from './calendar.js';
 import * as mail from './mail.js';
+import { LANGS } from './names.js';
 import { UserError, openStore } from './store.js';
 import { createSync } from './sync.js';
 import { STEP, isDate, toLocal } from './time.js';
@@ -63,27 +64,27 @@ const bookings = limiter(6, 60 * 60000);
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const oneLine = (v, max) => text(v, max).replace(/\s+/g, ' ');
-const needDate = (v) => { if (!isDate(v)) throw new UserError('Неверная дата.'); return v; };
+const needDate = (v) => { if (!isDate(v)) throw new UserError('bad_request'); return v; };
 
 function cellList(v) {
   const ok = Array.isArray(v) && v.length <= 7 * 48 && v.every((c) => c && isDate(c.date)
     && Number.isInteger(c.minute) && c.minute >= 0 && c.minute < 1440 && c.minute % STEP === 0);
-  if (!ok) throw new UserError('Неверный список времени.');
+  if (!ok) throw new UserError('bad_request');
   return v;
 }
 
 async function readJson(req) {
   // Требование JSON вместе с SameSite не даёт чужому сайту отправить форму от имени админа.
-  if (!req.headers['content-type']?.startsWith('application/json')) throw new UserError('Нужен JSON.', 415);
+  if (!req.headers['content-type']?.startsWith('application/json')) throw new UserError('bad_request', 415);
   let size = 0;
   const chunks = [];
   for await (const c of req) {
-    if ((size += c.length) > 65536) throw new UserError('Слишком большой запрос.', 413);
+    if ((size += c.length) > 65536) throw new UserError('bad_request', 413);
     chunks.push(c);
   }
   let body;
-  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new UserError('Неверный JSON.'); }
-  if (!body || typeof body !== 'object') throw new UserError('Неверный JSON.');
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new UserError('bad_request'); }
+  if (!body || typeof body !== 'object') throw new UserError('bad_request');
   return body;
 }
 
@@ -95,27 +96,28 @@ const publicRoutes = {
 
   'POST /api/book': ({ req, body }) => {
     const ip = clientIp(req);
-    if (bookings.blocked(ip)) throw new UserError('Слишком много записей подряд. Попробуйте через час.', 429);
-    if (body.website) throw new UserError('Не получилось записаться.'); // скрытое поле заполняют только боты
+    if (bookings.blocked(ip)) throw new UserError('many_bookings', 429);
+    if (body.website) throw new UserError('bad_request'); // скрытое поле заполняют только боты
     const data = {
       serviceId: Number(body.serviceId), date: needDate(body.date), start: Number(body.start),
       name: oneLine(body.name, 80), phone: oneLine(body.phone, 40), email: oneLine(body.email, 120), note: text(body.note, 500),
+      lang: LANGS.includes(body.lang) ? body.lang : config.ownerLang,
     };
-    if (!data.name) throw new UserError('Напишите имя.');
-    if (data.phone.replace(/\D/g, '').length < 6) throw new UserError('Проверьте номер телефона.');
-    if (data.email && !/^[^\s@<>,;:"()]+@[^\s@<>,;:"()]+\.[^\s@<>,;:"()]+$/.test(data.email)) throw new UserError('Проверьте адрес почты.');
+    if (!data.name) throw new UserError('name');
+    if (data.phone.replace(/\D/g, '').length < 6) throw new UserError('phone');
+    if (data.email && !/^[^\s@<>,;:"()]+@[^\s@<>,;:"()]+\.[^\s@<>,;:"()]+$/.test(data.email)) throw new UserError('email');
     const b = store.book(data);
     bookings.hit(ip);
     sync();
-    return { date: b.date, start: b.start, duration: b.duration, service: b.service, emailed: Boolean(mailReady && b.email) };
+    return { date: b.date, start: b.start, duration: b.duration, names: b.names, emailed: Boolean(mailReady && b.email) };
   },
 
   'POST /api/login': ({ req, res, body }) => {
     const ip = clientIp(req);
-    if (logins.blocked(ip)) throw new UserError('Слишком много попыток. Подождите 15 минут.', 429);
+    if (logins.blocked(ip)) throw new UserError('many_logins', 429);
     if (!same(text(body.password, 200), config.adminPassword)) {
       logins.hit(ip);
-      throw new UserError('Пароль не подошёл.', 401);
+      throw new UserError('password', 401);
     }
     const until = String(Date.now() + SESSION_DAYS * 86400000);
     res.setHeader('set-cookie', sessionCookie(req, `${until}.${sign(until)}`, SESSION_DAYS * 86400));
@@ -135,12 +137,13 @@ const adminRoutes = {
   'POST /api/admin/cancel': ({ body }) => { store.cancel(text(body.id, 40)); sync(); return {}; },
   'POST /api/admin/service': ({ body }) => {
     const s = {
-      id: Number(body.id) || 0, name: oneLine(body.name, 80),
+      id: Number(body.id) || 0,
+      names: Object.fromEntries(LANGS.map((l) => [l, oneLine(body[`name_${l}`], 80)])),
       duration: Number(body.duration), price: oneLine(body.price, 40),
     };
-    if (!s.name) throw new UserError('Напишите название услуги.');
+    if (!LANGS.some((l) => s.names[l])) throw new UserError('service_name');
     if (!Number.isInteger(s.duration) || s.duration < STEP || s.duration > 600 || s.duration % STEP) {
-      throw new UserError('Длительность должна быть кратна 30 минутам.');
+      throw new UserError('service_duration');
     }
     store.saveService(s);
     return {};
@@ -172,17 +175,17 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const key = `${req.method} ${url.pathname}`;
     const isAdminRoute = Object.hasOwn(adminRoutes, key);
-    if (isAdminRoute && !isAdmin(req)) throw new UserError('Войдите в админку.', 401);
+    if (isAdminRoute && !isAdmin(req)) throw new UserError('login', 401);
     const route = isAdminRoute ? adminRoutes[key] : Object.hasOwn(publicRoutes, key) && publicRoutes[key];
     if (route) {
       const body = req.method === 'POST' ? await readJson(req) : null;
       return json(200, await route({ req, res, body, query: url.searchParams }));
     }
     if (req.method === 'GET' && await serveFile(res, url.pathname)) return;
-    json(404, { error: 'Страница не найдена.' });
+    json(404, { error: 'not_found' });
   } catch (e) {
     if (!(e instanceof UserError)) console.error(e);
-    if (!res.headersSent) json(e.status || 500, { error: e instanceof UserError ? e.message : 'Ошибка на сайте. Попробуйте ещё раз.' });
+    if (!res.headersSent) json(e.status || 500, { error: e instanceof UserError ? e.message : 'server' });
   }
 });
 

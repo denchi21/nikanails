@@ -1,6 +1,7 @@
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { config } from './config.js';
+import { pick } from './names.js';
 import { hhmm } from './time.js';
 
 let token = { value: '', expires: 0 };
@@ -20,7 +21,7 @@ async function accessToken() {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }),
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) throw new Error(`Google не принял ключ (${res.status})`);
+  if (!res.ok) throw new Error('google_key');
   const data = await res.json();
   token = { value: data.access_token, expires: Date.now() + data.expires_in * 1000 };
   return token.value;
@@ -36,8 +37,8 @@ async function call(method, path, body, okStatuses = []) {
   });
   if (!res.ok && !okStatuses.includes(res.status)) {
     throw new Error(res.status === 404 || res.status === 403
-      ? 'Нет доступа к календарю: проверьте ID и права сервисного аккаунта'
-      : `Google Календарь ответил ошибкой ${res.status}`);
+      ? 'calendar_access'
+      : `Google Calendar: ${res.status}`);
   }
 }
 
@@ -46,7 +47,7 @@ const eventId = (b) => b.id.replaceAll('-', '');
 
 export const addEvent = (b) => call('POST', '', {
   id: eventId(b),
-  summary: `${b.service}: ${b.name}`,
+  summary: `${pick(b.names, config.ownerLang)}: ${b.name}`,
   description: [b.phone, b.email, b.price, b.note].filter(Boolean).join('\n'),
   location: config.studio.address || undefined,
   start: { dateTime: `${b.date}T${hhmm(b.start)}:00`, timeZone: config.tz },
