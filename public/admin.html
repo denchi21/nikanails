@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Админка записи</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<form class="login" id="login" hidden>
+  <h1>Вход в админку</h1>
+  <label class="field">Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+  <p class="error" id="login-error" role="alert" hidden></p>
+  <button class="primary">Войти</button>
+</form>
+
+<div class="admin" id="admin" hidden>
+  <header class="top">
+    <h1>Расписание</h1>
+    <nav><a href="/">Открыть сайт</a> <button class="quiet" id="logout">Выйти</button></nav>
+  </header>
+  <div id="setup"></div>
+  <p class="error" id="error" role="alert" hidden></p>
+
+  <div class="columns">
+    <section aria-label="Часы для записи">
+      <div class="week-nav">
+        <button class="round" id="prev" aria-label="Предыдущая неделя">‹</button>
+        <h2 id="week-title" aria-live="polite"></h2>
+        <button class="round" id="next" aria-label="Следующая неделя">›</button>
+        <button class="quiet" id="today">Эта неделя</button>
+      </div>
+      <p class="hint">Нажмите на клетку, чтобы открыть или закрыть полчаса. Мышкой можно провести по нескольким клеткам. Нажатие на день открывает его с 10:00 до 18:00 или закрывает целиком.</p>
+      <div class="grid" id="grid"></div>
+      <div class="legend"><span class="open">открыто</span><span class="closed">закрыто</span><span class="busy">запись</span></div>
+      <button class="quiet" id="copy">Повторить эти часы на следующей неделе</button>
+    </section>
+
+    <section aria-labelledby="t-up">
+      <h2 id="t-up">Ближайшие записи</h2>
+      <ul class="upcoming" id="upcoming"></ul>
+      <h2 class="services-title">Услуги</h2>
+      <ul id="services"></ul>
+      <button class="quiet" id="add-service">Добавить услугу</button>
+    </section>
+  </div>
+</div>
+
+<dialog id="booking-dialog" aria-labelledby="bd-title">
+  <h2 id="bd-title"></h2>
+  <div id="bd-body"></div>
+  <p class="error" id="bd-error" role="alert" hidden></p>
+  <div class="actions"><button class="primary" id="bd-close">Закрыть</button><button class="quiet" id="bd-cancel">Отменить запись</button></div>
+</dialog>
+
+<dialog id="service-dialog" aria-labelledby="sd-title">
+  <form id="service-form">
+    <h2 id="sd-title"></h2>
+    <label class="field">Название <input name="name" required maxlength="80"></label>
+    <label class="field">Длительность в минутах <input name="duration" type="number" min="30" max="600" step="30" required></label>
+    <label class="field">Цена, например «40 €» <input name="price" maxlength="40"></label>
+    <p class="error" id="sd-error" role="alert" hidden></p>
+    <div class="actions"><button class="primary">Сохранить</button><button type="button" class="quiet" id="sd-close">Не сохранять</button><button type="button" class="quiet" id="sd-remove">Удалить услугу</button></div>
+  </form>
+</dialog>
+
+<dialog id="copy-dialog" aria-labelledby="cd-title">
+  <h2 id="cd-title">Заменить часы следующей недели?</h2>
+  <p>На следующей неделе уже есть открытые часы. Они заменятся часами этой недели. Записи клиентов останутся.</p>
+  <div class="actions"><button class="primary" id="cd-yes">Заменить</button><button class="quiet" id="cd-no">Оставить как есть</button></div>
+</dialog>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

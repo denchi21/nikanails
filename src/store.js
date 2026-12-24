@@ -1,0 +1,149 @@
+import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { STEP, addDays, toLocal } from './time.js';
+
+export class UserError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
+const STARTER_SERVICES = [
+  ['Маникюр без покрытия', 60, ''],
+  ['Маникюр с гель-лаком', 120, ''],
+  ['Наращивание ногтей', 180, ''],
+  ['Педикюр', 90, ''],
+];
+
+export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) {
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA busy_timeout = 3000;
+    CREATE TABLE IF NOT EXISTS services (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, duration INTEGER NOT NULL,
+      price TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS open_cells (
+      date TEXT NOT NULL, minute INTEGER NOT NULL, PRIMARY KEY (date, minute)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY, date TEXT NOT NULL, start INTEGER NOT NULL, duration INTEGER NOT NULL,
+      service TEXT NOT NULL, price TEXT NOT NULL,
+      name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL, note TEXT NOT NULL,
+      cancelled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+      owner_mail INTEGER NOT NULL DEFAULT 0,
+      client_mail INTEGER NOT NULL DEFAULT 0,
+      cancel_mail INTEGER NOT NULL DEFAULT 0,
+      in_calendar INTEGER NOT NULL DEFAULT 0,
+      sync_error TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date);
+  `);
+
+  if (db.prepare('PRAGMA user_version').get().user_version === 0) {
+    const add = db.prepare('INSERT INTO services (name, duration, price) VALUES (?, ?, ?)');
+    for (const s of STARTER_SERVICES) add.run(...s);
+    db.exec('PRAGMA user_version = 1');
+  }
+
+  function tx(fn) {
+    db.exec('BEGIN IMMEDIATE');
+    try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+
+  const getService = (id) => db.prepare('SELECT * FROM services WHERE id = ? AND active = 1').get(id);
+
+  // Возвращает { "2026-12-28": [600, 630, ...] }: время, с которого услуга помещается целиком.
+  function availability(serviceId) {
+    const service = getService(serviceId);
+    if (!service) throw new UserError('Такой услуги больше нет. Обновите страницу.', 404);
+    const from = toLocal(new Date(now().getTime() + minNoticeHours * 3600000), tz);
+    const cells = db.prepare('SELECT date, minute FROM open_cells WHERE date >= ? ORDER BY date, minute').all(from.date);
+    const taken = db.prepare('SELECT date, start, duration FROM bookings WHERE cancelled = 0 AND date >= ?').all(from.date);
+    const free = new Set(cells.map((c) => `${c.date} ${c.minute}`));
+    for (const b of taken) {
+      for (let m = b.start; m < b.start + b.duration; m += STEP) free.delete(`${b.date} ${m}`);
+    }
+    const days = {};
+    for (const { date, minute } of cells) {
+      if (date === from.date && minute < from.minute) continue;
+      let fits = true;
+      for (let m = minute; m < minute + service.duration; m += STEP) {
+        if (!free.has(`${date} ${m}`)) { fits = false; break; }
+      }
+      if (fits) (days[date] ??= []).push(minute);
+    }
+    return days;
+  }
+
+  return {
+    close: () => db.close(),
+    availability,
+    services: () => db.prepare('SELECT id, name, duration, price FROM services WHERE active = 1 ORDER BY id').all(),
+
+    saveService({ id, name, duration, price }) {
+      if (id) {
+        const r = db.prepare('UPDATE services SET name = ?, duration = ?, price = ? WHERE id = ? AND active = 1')
+          .run(name, duration, price, id);
+        if (!r.changes) throw new UserError('Эта услуга уже удалена.', 404);
+      } else {
+        db.prepare('INSERT INTO services (name, duration, price) VALUES (?, ?, ?)').run(name, duration, price);
+      }
+    },
+    removeService: (id) => db.prepare('UPDATE services SET active = 0 WHERE id = ?').run(id),
+
+    book({ serviceId, date, start, name, phone, email, note }) {
+      return tx(() => {
+        if (!availability(serviceId)[date]?.includes(start)) {
+          throw new UserError('Это время только что заняли или закрыли. Выберите другое.', 409);
+        }
+        const s = getService(serviceId);
+        const id = randomUUID();
+        db.prepare(`INSERT INTO bookings (id, date, start, duration, service, price, name, phone, email, note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(id, date, start, s.duration, s.name, s.price, name, phone, email, note, now().toISOString());
+        return db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
+      });
+    },
+
+    cancel(id) {
+      const r = db.prepare(`UPDATE bookings SET cancelled = 1, sync_error = '' WHERE id = ? AND cancelled = 0`).run(id);
+      if (!r.changes) throw new UserError('Эта запись уже отменена.', 404);
+    },
+
+    week(from) {
+      const to = addDays(from, 6);
+      return {
+        open: db.prepare('SELECT date, minute FROM open_cells WHERE date BETWEEN ? AND ?').all(from, to),
+        bookings: db.prepare('SELECT * FROM bookings WHERE cancelled = 0 AND date BETWEEN ? AND ? ORDER BY date, start').all(from, to),
+      };
+    },
+    upcoming: () => db.prepare('SELECT * FROM bookings WHERE cancelled = 0 AND date >= ? ORDER BY date, start LIMIT 200')
+      .all(toLocal(now(), tz).date),
+
+    setCells(cells, open) {
+      const q = db.prepare(open
+        ? 'INSERT OR IGNORE INTO open_cells (date, minute) VALUES (?, ?)'
+        : 'DELETE FROM open_cells WHERE date = ? AND minute = ?');
+      tx(() => { for (const c of cells) q.run(c.date, c.minute); });
+    },
+
+    copyWeek(from, to) {
+      tx(() => {
+        db.prepare('DELETE FROM open_cells WHERE date BETWEEN ? AND ?').run(to, addDays(to, 6));
+        const add = db.prepare('INSERT INTO open_cells (date, minute) SELECT ?, minute FROM open_cells WHERE date = ?');
+        for (let i = 0; i < 7; i++) add.run(addDays(to, i), addDays(from, i));
+      });
+    },
+
+    // Записи, по которым ещё могут быть неотправленные письма или события календаря.
+    unsynced: () => db.prepare(`SELECT * FROM bookings WHERE date >= ? AND (
+        (cancelled = 0 AND (owner_mail = 0 OR in_calendar = 0 OR (client_mail = 0 AND email <> '')))
+        OR (cancelled = 1 AND (in_calendar = 1 OR (cancel_mail = 0 AND client_mail = 1)))
+      ) ORDER BY created_at`).all(toLocal(now(), tz).date),
+    mark(id, field, value) {
+      if (!['owner_mail', 'client_mail', 'cancel_mail', 'in_calendar', 'sync_error'].includes(field)) throw new Error(field);
+      db.prepare(`UPDATE bookings SET ${field} = ? WHERE id = ?`).run(value, id);
+    },
+    isCancelled: (id) => Boolean(db.prepare('SELECT cancelled FROM bookings WHERE id = ?').get(id)?.cancelled),
+  };
+}

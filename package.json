@@ -1,0 +1,13 @@
+{
+  "name": "nikanails",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сайт онлайн-записи с админкой",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": { "nodemailer": "^11.1.0" }
+}
