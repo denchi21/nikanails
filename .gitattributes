@@ -1,0 +1,2 @@
+# Windows needs CRLF in batch files
+*.cmd text eol=crlf

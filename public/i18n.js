@@ -7,13 +7,9 @@ export const TEXTS = {
   // страница записи
   title: ['запись на маникюр и педикюр', 'rezervace manikúry a pedikúry', 'manicure and pedicure booking'],
   headline: ['Выберите время для своих ногтей', 'Vyberte si čas pro své nehty', 'Pick a time for your nails'],
-  try_color: ['Примерьте цвет', 'Vyzkoušejte barvu', 'Try on a colour'],
-  color_cherry: ['Вишня', 'Višeň', 'Cherry'],
-  color_plum: ['Слива', 'Švestka', 'Plum'],
-  color_cobalt: ['Кобальт', 'Kobalt', 'Cobalt'],
-  color_petrol: ['Морская волна', 'Petrolejová', 'Petrol'],
-  color_cocoa: ['Какао', 'Kakao', 'Cocoa'],
   service: ['Услуга', 'Služba', 'Service'],
+  price_label: ['Цена', 'Cena', 'Price'],
+  contacts: ['Ваши контакты', 'Vaše kontakty', 'Your details'],
   day: ['День', 'Den', 'Day'],
   time_on: ['Время, {date}', 'Čas, {date}', 'Time, {date}'],
   loading: ['Загружаем свободное время…', 'Načítáme volné termíny…', 'Loading available times…'],
@@ -41,6 +37,7 @@ export const TEXTS = {
   prev_photo: ['Предыдущее фото', 'Předchozí fotka', 'Previous photo'],
   next_photo: ['Следующее фото', 'Další fotka', 'Next photo'],
   work_photo: ['Фото работы {n}', 'Fotka práce {n}', 'Work photo {n}'],
+  admin_link: ['Админка', 'Správa', 'Admin'],
   language: ['Язык', 'Jazyk', 'Language'],
   hours: ['ч', 'h', 'h'],
   minutes: ['мин', 'min', 'min'],
@@ -166,10 +163,11 @@ export const TEXTS = {
   err_calendar_access: ['нет доступа к календарю, проверьте его ID и права сервисного аккаунта', 'chybí přístup ke kalendáři, zkontrolujte jeho ID a práva servisního účtu', 'no access to the calendar, check its ID and the service account permissions'],
 };
 
+// Порядок: ?lang= в ссылке, язык, выбранный вручную раньше, язык устройства.
 function detect() {
   const asked = new URLSearchParams(location.search).get('lang');
   if (Object.hasOwn(LANGS, asked ?? '')) return asked;
-  try { const saved = localStorage.getItem('lang'); if (Object.hasOwn(LANGS, saved ?? '')) return saved; } catch { /* хранилище закрыто */ }
+  try { const saved = localStorage.getItem('language'); if (Object.hasOwn(LANGS, saved ?? '')) return saved; } catch { /* хранилище закрыто */ }
   const near = { cs: 'cs', sk: 'cs', ru: 'ru', uk: 'ru', be: 'ru', en: 'en' };
   for (const l of navigator.languages ?? []) { const hit = near[l.slice(0, 2)]; if (hit) return hit; }
   return 'en';
@@ -191,27 +189,28 @@ function translatePage() {
   for (const n of document.querySelectorAll('[data-t-label]')) n.setAttribute('aria-label', t(n.dataset.tLabel));
 }
 
-// Рисует переключатели во всех .langs и вызывает redraw после смены языка.
+// Рисует выпадающий список языков во всех .langs и вызывает redraw после смены языка.
 export function setupLanguage(redraw) {
   lang = detect();
-  const boxes = document.querySelectorAll('.langs');
-  const mark = () => boxes.forEach((box) => [...box.children].forEach((b) => b.setAttribute('aria-pressed', b.lang === lang)));
-  for (const box of boxes) {
-    box.setAttribute('role', 'group');
-    box.dataset.tLabel = 'language';
+  const selects = [...document.querySelectorAll('.langs')].map((box) => {
+    const select = document.createElement('select');
+    select.dataset.tLabel = 'language';
     for (const [code, name] of Object.entries(LANGS)) {
-      const b = document.createElement('button');
-      Object.assign(b, { type: 'button', lang: code, title: name, textContent: code.toUpperCase() });
-      b.setAttribute('aria-label', name);
-      b.addEventListener('click', () => {
-        lang = code;
-        try { localStorage.setItem('lang', code); } catch { /* хранилище закрыто */ }
-        translatePage(); mark(); redraw();
-      });
-      box.append(b);
+      const option = new Option(name, code);
+      option.lang = code;
+      select.append(option);
     }
-  }
+    select.addEventListener('change', () => {
+      lang = select.value;
+      try { localStorage.setItem('language', lang); } catch { /* хранилище закрыто */ }
+      translatePage();
+      for (const s of selects) s.value = lang;
+      redraw();
+    });
+    select.value = lang;
+    box.append(select);
+    return select;
+  });
   translatePage();
-  mark();
   document.documentElement.classList.add('ready');
 }

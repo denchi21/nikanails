@@ -43,7 +43,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .round:hover:enabled { background: #fff; }
 .round svg { width: 16px; height: 16px; }
 html:not(.ready) body { visibility: hidden; }
-.langs { display: inline-flex; background: var(--bowl); border-radius: 999px; padding: 3px; }
-.langs button { min-width: 44px; height: 38px; border-radius: 999px; font-weight: 600; font-size: .88rem; }
-.langs button:hover { background: #fff; }
-.langs button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.langs { position: relative; }
+.langs select { appearance: none; height: 44px; padding: 0 38px 0 18px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; font-weight: 600; font-size: 1rem; cursor: pointer; }
+.langs select:hover { border-color: var(--ink); }
+.langs::after { content: ''; position: absolute; right: 18px; top: 16px; width: 8px; height: 8px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }

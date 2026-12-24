@@ -127,7 +127,8 @@ function draw() {
       el('span', {}, el('b', {}, `${fmtDate(b.date, { weekday: 'short' })} ${hhmm(b.start)}, ${b.name}`), pick(b.names)))))
     : [el('li', { class: 'hint' }, t('no_bookings'))]));
   $('services').replaceChildren(...data.services.map((s) => el('li', {}, el('button', { class: 'row', onclick: () => editService(s) },
-    el('span', {}, el('b', {}, pick(s.names)), [duration(s.duration), s.price || t('no_price')].join(', '))))));
+    el('span', { class: 'grow' }, el('b', {}, pick(s.names)), duration(s.duration)),
+    el('span', { class: s.price ? 'price' : 'hint' }, s.price || t('no_price'))))));
 }
 
 // --- открыть и закрыть время ---

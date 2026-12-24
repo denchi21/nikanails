@@ -10,32 +10,30 @@
 </head>
 <body>
 <div class="page">
-  <header class="top"><p class="brand" id="brand"></p><div class="langs"></div></header>
+  <header class="top"><p class="brand" id="brand"></p><nav><a class="admin-link" id="admin-link" href="/admin" data-t="admin_link" hidden></a><div class="langs"></div></nav></header>
   <main>
     <div id="booking">
       <div class="hero">
         <h1 data-t="headline"></h1>
-        <div class="shelf">
-          <div class="bottles" id="bottles" role="group" data-t-label="try_color"></div>
-          <p class="hint" data-t="try_color"></p>
-        </div>
+        <div class="hand" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
       <div class="booking">
-        <section aria-labelledby="t1">
-          <h2 id="t1" data-t="service"></h2>
+        <section class="panel" aria-labelledby="t1">
+          <h2 class="step"><b>1</b><span id="t1" data-t="service"></span><span class="price-label" id="price-label" data-t="price_label" hidden></span></h2>
           <div class="services" id="services" role="radiogroup" aria-labelledby="t1"></div>
         </section>
-        <section class="when" aria-labelledby="t2">
-          <h2 id="t2" data-t="day"></h2>
+        <section class="panel when" aria-labelledby="t2">
+          <h2 class="step"><b>2</b><span id="t2" data-t="day"></span></h2>
           <p class="hint" id="empty" role="status"></p>
           <div class="days" id="days"></div>
           <button class="quiet" id="more" data-t="more_days" hidden></button>
           <div id="times" hidden>
-            <h2 class="times-title" id="times-title"></h2>
+            <h2 class="step"><b>3</b><span id="times-title"></span></h2>
             <div class="nails" id="nails"></div>
           </div>
           <form class="form" id="form" hidden>
-            <h2 id="summary"></h2>
+            <h2 class="step"><b>4</b><span data-t="contacts"></span></h2>
+            <p class="summary" id="summary"></p>
             <label class="field half"><span data-t="name"></span> <input name="name" autocomplete="name" required maxlength="80"></label>
             <label class="field half"><span data-t="phone"></span> <input name="phone" type="tel" autocomplete="tel" required maxlength="40"></label>
             <label class="field"><span data-t="email"></span> <input name="email" type="email" autocomplete="email" maxlength="120"></label>
@@ -48,14 +46,14 @@
         </section>
       </div>
     </div>
-    <section class="done" id="done" hidden>
+    <section class="panel done" id="done" hidden>
       <div class="hand" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <h2 tabindex="-1" data-t="booked"></h2>
       <p id="done-text"></p>
       <p class="hint" id="done-mail" data-t="mail_sent" hidden></p>
       <button class="quiet" id="again" data-t="book_again"></button>
     </section>
-    <section class="works" id="works" aria-labelledby="t3" hidden>
+    <section class="panel works" id="works" aria-labelledby="t3" hidden>
       <div class="works-head">
         <h2 id="t3" data-t="works"></h2>
         <div class="arrows">

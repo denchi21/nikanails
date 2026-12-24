@@ -1,12 +1,6 @@
 import { $, api, duration, el, fmtDate, hhmm, longDate } from './common.js';
 import { errorText, lang, pick, setupLanguage, t } from './i18n.js';
 
-// Цвет и его тёмный вариант для наведения. Белый текст читается на каждом.
-const COLORS = {
-  cherry: ['#bf0f3c', '#8d0729'], plum: ['#7a2463', '#551546'], cobalt: ['#2f45b8', '#1f2f86'],
-  petrol: ['#0f6670', '#0a474e'], cocoa: ['#7a3b2a', '#562518'],
-};
-
 const FIRST_DAYS = 10;
 const state = { service: null, days: {}, date: null, start: null, all: false, services: [], posts: [], studio: null, booked: null, status: 'loading' };
 let request = 0;
@@ -75,6 +69,7 @@ async function loadDays() {
 }
 
 function showServices() {
+  $('price-label').hidden = !state.services.some((s) => s.price);
   $('services').replaceChildren(...state.services.map((s) => el('label', { class: 'service' },
     el('input', { type: 'radio', name: 'service', checked: s === state.service, onchange: () => { state.service = s; loadDays(); } }),
     el('b', {}, pick(s.names)), s.price && el('span', { class: 'price' }, s.price),
@@ -87,44 +82,9 @@ function showDone() {
   $('done-mail').hidden = !b.emailed;
 }
 
-function setColor(name) {
-  const [main, deep] = COLORS[name];
-  document.documentElement.style.setProperty('--lacquer', main);
-  document.documentElement.style.setProperty('--lacquer-deep', deep);
-  for (const b of $('bottles').children) b.setAttribute('aria-pressed', b.dataset.color === name);
-}
-
-function showBottles() {
-  const svg = (tag, attrs) => {
-    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    return n;
-  };
-  $('bottles').replaceChildren(...Object.entries(COLORS).map(([name, [main]]) => {
-    const art = svg('svg', { viewBox: '0 0 46 92', 'aria-hidden': 'true' });
-    art.append(
-      svg('path', { d: 'M16 4a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4l2 38H14z', fill: '#23203f' }),
-      svg('path', { d: 'M13 42h20v7c8 3 13 9 13 18v17a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V67c0-9 5-15 13-18z', fill: main }),
-      svg('path', { d: 'M9 64v16', stroke: '#fff', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: '.55' }),
-      svg('path', { d: 'M20 7v26', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: '.35' }),
-    );
-    const b = el('button', { class: 'bottle', type: 'button', 'data-color': name, 'aria-pressed': 'false',
-      onclick: () => {
-        setColor(name);
-        try { localStorage.setItem('color', name); } catch { /* хранилище закрыто */ }
-      } });
-    b.append(art);
-    return b;
-  }));
-  let saved = 'cherry';
-  try { saved = localStorage.getItem('color') ?? saved; } catch { /* хранилище закрыто */ }
-  setColor(Object.hasOwn(COLORS, saved) ? saved : 'cherry');
-}
-
 // Перерисовывает всё, что зависит от языка. Выбор и заполненная форма остаются.
 function redraw() {
   document.title = state.studio ? `${state.studio.name}: ${t('title')}` : t('title');
-  for (const b of $('bottles').children) { b.title = t(`color_${b.dataset.color}`); b.setAttribute('aria-label', b.title); }
   if (!$('error').hidden) $('error').textContent = errorText($('error').dataset.code);
   showServices();
   showDays();
@@ -202,13 +162,13 @@ $('again').addEventListener('click', () => {
   loadDays();
 });
 
-showBottles();
 setupLanguage(redraw);
 redraw();
 
 try {
-  const { studio, services, posts } = await api('/api/info');
+  const { studio, services, posts, adminLink } = await api('/api/info');
   Object.assign(state, { studio, services, posts, service: services[0] ?? null });
+  $('admin-link').hidden = !adminLink;
   $('brand').textContent = studio.name;
   $('contacts').append(...[
     studio.address && el('span', {}, studio.address),

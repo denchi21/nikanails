@@ -1,27 +1,32 @@
-.page { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
-.brand { font: 600 1.05rem Unbounded, sans-serif; }
-.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px 40px; margin: 36px 0 40px; }
-h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.02em; max-width: 14ch; }
+.page { max-width: 1160px; margin: 0 auto; padding: 24px 32px 48px; }
+.brand { font: 600 1.15rem Unbounded, sans-serif; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
 
-/* Полка с лаками: выбранный цвет красит ногти и кнопки на странице */
-.shelf { display: grid; gap: 10px; }
-.bottles { display: flex; gap: 10px; border-bottom: 5px solid var(--ink); border-radius: 0 0 3px 3px; padding: 14px 10px 0; }
-.bottle { width: 46px; height: 92px; display: block; transition: transform .25s cubic-bezier(.3, .7, .2, 1); }
-.bottle svg { display: block; width: 100%; height: 100%; }
-.bottle:hover { transform: translateY(-4px); }
-.bottle[aria-pressed=true] { transform: translateY(-13px); }
+.top nav { display: flex; align-items: center; gap: 10px; }
+.admin-link { display: flex; align-items: center; height: 44px; padding: 0 18px; background: var(--ink); color: #fff; border-radius: 999px; font-weight: 600; text-decoration: none; }
+.admin-link:hover { background: #39355f; }
 
-.booking { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
-.services { margin-top: 14px; }
-.service { display: grid; grid-template-columns: 22px 1fr auto; gap: 0 14px; align-items: center; padding: 14px 0; border-bottom: 1.5px solid var(--line); cursor: pointer; }
-.service input { appearance: none; width: 16px; height: 22px; margin: 0; background: var(--nail); border-radius: 50% 50% 5px 5px / 62% 62% 5px 5px; transition: background .2s; }
+.hero { display: flex; justify-content: space-between; align-items: center; gap: 32px; padding: 44px 48px; margin-bottom: 20px; background: var(--lacquer); color: #fff; border-radius: 32px; }
+h1 { font-size: clamp(1.6rem, 6.2vw, 3.1rem); font-weight: 600; letter-spacing: -.02em; max-width: 15ch; }
+
+/* Каждый шаг записи в своём блоке, номер показывает порядок */
+.panel { background: var(--bowl); border: 1.5px solid #cbd8e3; border-radius: 28px; padding: 28px; }
+.booking { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.step { display: flex; align-items: center; gap: 12px; }
+.step b { flex: none; display: grid; place-items: end center; width: 30px; height: 40px; padding-bottom: 7px; background: var(--ink); color: #fff; border-radius: 50% 50% 8px 8px / 46% 46% 7px 7px; font: 600 1rem/1 Golos, sans-serif; }
+.price-label { margin-left: auto; padding-right: 14px; font: 600 1rem Golos, sans-serif; color: var(--ink-soft); }
+
+.services { margin-top: 16px; display: grid; gap: 8px; }
+.service { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; padding: 13px 14px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; }
+.service:hover { border-color: var(--ink); }
+.service:has(input:checked) { border-color: var(--lacquer); box-shadow: inset 0 0 0 1px var(--lacquer); }
+.service:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.service input { appearance: none; grid-row: 1 / span 2; width: 18px; height: 26px; margin: 0; outline: 0; background: var(--nail); border-radius: 50% 50% 5px 5px / 62% 62% 5px 5px; transition: background .2s; }
 .service input:checked { background: var(--lacquer); }
 .service b { font-weight: 600; }
 .service .hint { grid-column: 2; }
-.service .price { grid-row: 1 / span 2; grid-column: 3; font-weight: 600; }
+.service .price { grid-row: 1 / span 2; grid-column: 3; font-weight: 600; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 
-.when { background: var(--bowl); border-radius: 28px; padding: 26px 20px 30px; }
 .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 16px 0 8px; }
 .day { border-radius: 12px; border: 1.5px solid var(--line); padding: 8px 4px; line-height: 1.25; text-align: center; background: #fff; }
 .day strong { display: block; font: 500 1.15rem/1.3 Unbounded, sans-serif; }
@@ -31,7 +36,8 @@ h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.
 .day[aria-pressed=true] span { color: #d3dbea; }
 
 /* Время разложено по пять, как ногти на руке */
-.times-title { margin-top: 28px; }
+#times { margin-top: 26px; padding-top: 26px; border-top: 1.5px solid var(--line); }
+.summary { padding: 12px 16px; background: var(--nail); border-radius: 12px; font-weight: 600; }
 .nails { display: grid; grid-template-columns: repeat(5, minmax(0, 84px)); justify-content: center; gap: 14px clamp(6px, 2vw, 14px); margin-top: 18px; padding-bottom: 26px; }
 .nail { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 5 / 7.4; background: var(--nail); border-radius: 50% 50% 16px 16px / 46% 46% 14px 14px; font-weight: 600; font-size: clamp(.92rem, 3.9vw, 1.1rem); font-variant-numeric: tabular-nums; padding-top: 22%; transition: color .25s; }
 .nail:nth-child(5n+1) { transform: translateY(26px); }
@@ -47,7 +53,7 @@ h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.
 .form { display: grid; gap: 16px; margin-top: 30px; padding-top: 26px; border-top: 1.5px solid var(--line); }
 .form .primary { justify-self: start; }
 .trap { position: absolute; left: -9999px; }
-.done { margin-top: 40px; background: var(--bowl); border-radius: 28px; padding: 36px 24px; max-width: 620px; display: grid; gap: 14px; justify-items: start; }
+.done { max-width: 640px; padding: 36px; display: grid; gap: 14px; justify-items: start; }
 .hand { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
 .hand i { position: relative; overflow: hidden; width: 42px; height: 62px; background: var(--nail); border-radius: 50% 50% 9px 9px / 46% 46% 8px 8px; }
 .hand i:nth-child(1) { transform: translateY(12px); } .hand i:nth-child(2) { transform: translateY(3px); }
@@ -56,14 +62,21 @@ h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.
 .hand i:nth-child(2)::before { animation-delay: .15s; } .hand i:nth-child(3)::before { animation-delay: .3s; }
 .hand i:nth-child(4)::before { animation-delay: .45s; } .hand i:nth-child(5)::before { animation-delay: .6s; }
 .hand i::after { content: ''; position: absolute; left: 20%; top: 15%; width: 11%; height: 34%; border-radius: 99px; background: #fff; opacity: .6; transform: rotate(9deg); }
+/* В шапке ногти светлые на фоне лака */
+.hero .hand { flex: none; gap: 12px; margin: 0; }
+.hero .hand i { width: 52px; height: 78px; }
+.hero .hand i::before { content: none; }
 @keyframes paint { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
 .done h2 { font-size: clamp(1.4rem, 5vw, 2rem); }
 .done h2:focus { outline: 0; }
-.contacts { margin-top: 48px; display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.contacts { margin-top: 20px; padding: 22px 28px; display: flex; flex-wrap: wrap; gap: 6px 28px; background: var(--ink); color: #fff; border-radius: 28px; }
+.contacts:empty { display: none; }
 
-.works { margin-top: 64px; }
+.works { margin-top: 20px; }
 .works-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; }
-.works-head h2 { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 600; }
+.works-head h2 { font-size: clamp(1.25rem, 5vw, 1.7rem); font-weight: 600; }
+.works .round { background: var(--porcelain); }
+.works .round:hover:enabled { background: var(--line); }
 .arrows { display: flex; gap: 8px; }
 .track { display: flex; gap: 16px; margin-top: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .track::-webkit-scrollbar { display: none; }
@@ -72,28 +85,35 @@ h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.
 .track p { margin-top: 10px; overflow-wrap: anywhere; }
 
 @media (min-width: 860px) {
-  .hero { flex-wrap: nowrap; }
-  .page { padding: 40px 40px 80px; }
-  .booking { grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
-  .when { padding: 34px 36px 38px; }
+  .booking { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); align-items: start; }
+  .booking > :first-child { position: sticky; top: 20px; }
   .form { grid-template-columns: 1fr 1fr; }
   .form > :not(.half) { grid-column: 1 / -1; }
 }
 @media (max-width: 859px) {
-  .page { padding: 16px 16px 40px; }
-  .hero { margin: 28px 0 32px; gap: 20px; }
-  .shelf { width: 100%; }
-  .bottles { justify-content: space-between; padding: 14px 12px 0; }
-  .booking { gap: 28px; }
-  .service { padding: 16px 0; }
+  .page { padding: 12px 12px 28px; }
+  .top { margin: 0 4px 12px; gap: 8px; flex-wrap: wrap; }
+  .top nav { gap: 6px; }
+  .admin-link { padding: 0 13px; font-size: .92rem; }
+  .top .langs select { padding: 0 32px 0 13px; font-size: .92rem; }
+  .top .langs::after { right: 14px; }
+  .brand { font-size: 1rem; }
+  .hero { padding: 26px 20px; border-radius: 24px; margin-bottom: 12px; display: grid; gap: 20px; }
+  .hero .hand { gap: 8px; }
+  .hero .hand i { width: 34px; height: 50px; }
+  .hero .hand i:nth-child(1) { transform: translateY(8px); }
+  .hero .hand i:nth-child(5) { transform: translateY(6px); }
+  .booking { gap: 12px; }
+  .panel { padding: 20px 16px; border-radius: 24px; }
+  .step { font-size: 1.12rem; }
   #times, .form { scroll-margin-top: 12px; }
   /* Дни листаются вбок и не растягивают страницу */
-  .when { padding: 24px 16px; border-radius: 24px; }
   .days { display: flex; overflow-x: auto; margin: 14px -16px 4px; padding: 2px 16px 6px; scroll-padding: 16px; scroll-snap-type: x proximity; scrollbar-width: none; }
   .days::-webkit-scrollbar { display: none; }
   .day { flex: 0 0 74px; scroll-snap-align: start; }
-  .works { margin-top: 48px; }
-  .track { margin: 18px -16px 0; padding: 0 16px; scroll-padding: 16px; gap: 12px; }
-  .track li { width: min(76vw, 300px); }
+  .works, .contacts { margin-top: 12px; }
+  .contacts { padding: 20px; border-radius: 24px; }
+  .track { margin: 16px -16px 0; padding: 0 16px; scroll-padding: 16px; gap: 12px; }
+  .track li { width: min(70vw, 300px); }
 }
 @media (max-width: 480px) { .form .primary { width: 100%; } }

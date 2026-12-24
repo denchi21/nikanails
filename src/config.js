@@ -19,6 +19,7 @@ export const config = {
   trustProxy: env.TRUST_PROXY === '1',
   tz: env.STUDIO_TZ || 'Europe/Prague',
   ownerLang: ['ru', 'cs', 'en'].includes(env.OWNER_LANG) ? env.OWNER_LANG : 'ru',
+  adminLink: env.SHOW_ADMIN_LINK !== '0',
   minNoticeHours: Number(env.MIN_NOTICE_HOURS || 3),
   studio: {
     name: env.STUDIO_NAME || 'Nikanails',

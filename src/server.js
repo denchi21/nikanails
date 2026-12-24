@@ -95,7 +95,7 @@ async function readJson(req, limit) {
 const captions = (body) => Object.fromEntries(LANGS.map((l) => [l, oneLine(body[`caption_${l}`], 200)]));
 
 const publicRoutes = {
-  'GET /api/info': () => ({ studio: config.studio, services: store.services(), posts: store.posts(), today: toLocal(new Date(), config.tz).date }),
+  'GET /api/info': () => ({ studio: config.studio, adminLink: config.adminLink, services: store.services(), posts: store.posts(), today: toLocal(new Date(), config.tz).date }),
   'GET /api/availability': ({ query }) => store.availability(Number(query.get('service'))),
 
   'POST /api/book': ({ req, body }) => {
