@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запись на маникюр и педикюр</title>
+<meta name="description" content="Выберите услугу и свободное время, запись подтвердится сразу.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="page">
+  <header><p class="brand" id="brand"></p></header>
+  <main>
+    <div id="booking">
+      <h1>Выберите время для своих ногтей</h1>
+      <div class="booking">
+        <section aria-labelledby="t1">
+          <h2 id="t1">Услуга</h2>
+          <div class="services" id="services" role="radiogroup" aria-labelledby="t1"></div>
+        </section>
+        <section class="when" aria-labelledby="t2">
+          <h2 id="t2">День</h2>
+          <p class="hint" id="empty" role="status">Загружаем свободное время…</p>
+          <div class="days" id="days"></div>
+          <button class="quiet" id="more" hidden>Показать ещё дни</button>
+          <div id="times" hidden>
+            <h2 class="times-title" id="times-title"></h2>
+            <div class="nails" id="nails"></div>
+          </div>
+          <form class="form" id="form" hidden>
+            <h2 id="summary"></h2>
+            <label class="field half">Имя <input name="name" autocomplete="name" required maxlength="80"></label>
+            <label class="field half">Телефон <input name="phone" type="tel" autocomplete="tel" required maxlength="40"></label>
+            <label class="field">Почта, если нужно подтверждение <input name="email" type="email" autocomplete="email" maxlength="120"></label>
+            <label class="field">Пожелания, если есть <textarea name="note" maxlength="500"></textarea></label>
+            <label class="trap" aria-hidden="true">Сайт <input name="website" tabindex="-1" autocomplete="off"></label>
+            <p class="hint">Контакты увидит только мастер, они нужны для связи по этой записи.</p>
+            <p class="error" id="error" role="alert" hidden></p>
+            <button class="primary">Записаться</button>
+          </form>
+        </section>
+      </div>
+    </div>
+    <section class="done" id="done" hidden>
+      <h2 tabindex="-1">Вы записаны</h2>
+      <p id="done-text"></p>
+      <p class="hint" id="done-mail" hidden>Подтверждение отправляем на вашу почту.</p>
+      <button class="quiet" id="again">Записаться ещё раз</button>
+    </section>
+  </main>
+  <footer class="contacts" id="contacts"></footer>
+</div>
+<script type="module" src="site.js"></script>
+</body>
+</html>
