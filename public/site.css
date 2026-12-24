@@ -12,7 +12,7 @@ h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.
 .bottle:hover { transform: translateY(-4px); }
 .bottle[aria-pressed=true] { transform: translateY(-13px); }
 
-.booking { display: grid; gap: 40px; }
+.booking { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
 .services { margin-top: 14px; }
 .service { display: grid; grid-template-columns: 22px 1fr auto; gap: 0 14px; align-items: center; padding: 14px 0; border-bottom: 1.5px solid var(--line); cursor: pointer; }
 .service input { appearance: none; width: 16px; height: 22px; margin: 0; background: var(--nail); border-radius: 50% 50% 5px 5px / 62% 62% 5px 5px; transition: background .2s; }
@@ -61,12 +61,39 @@ h1 { font-size: clamp(1.9rem, 7vw, 3.5rem); font-weight: 600; letter-spacing: -.
 .done h2:focus { outline: 0; }
 .contacts { margin-top: 48px; display: flex; flex-wrap: wrap; gap: 6px 28px; }
 
+.works { margin-top: 64px; }
+.works-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; }
+.works-head h2 { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 600; }
+.arrows { display: flex; gap: 8px; }
+.track { display: flex; gap: 16px; margin-top: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.track::-webkit-scrollbar { display: none; }
+.track li { flex: none; width: 260px; scroll-snap-align: start; }
+.track img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--nail); border-radius: 130px 130px 18px 18px; }
+.track p { margin-top: 10px; overflow-wrap: anywhere; }
+
 @media (min-width: 860px) {
   .hero { flex-wrap: nowrap; }
   .page { padding: 40px 40px 80px; }
-  .booking { grid-template-columns: minmax(280px, 5fr) 7fr; gap: 56px; align-items: start; }
+  .booking { grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
   .when { padding: 34px 36px 38px; }
   .form { grid-template-columns: 1fr 1fr; }
   .form > :not(.half) { grid-column: 1 / -1; }
 }
-@media (max-width: 480px) { .form .primary { justify-self: stretch; } }
+@media (max-width: 859px) {
+  .page { padding: 16px 16px 40px; }
+  .hero { margin: 28px 0 32px; gap: 20px; }
+  .shelf { width: 100%; }
+  .bottles { justify-content: space-between; padding: 14px 12px 0; }
+  .booking { gap: 28px; }
+  .service { padding: 16px 0; }
+  #times, .form { scroll-margin-top: 12px; }
+  /* Дни листаются вбок и не растягивают страницу */
+  .when { padding: 24px 16px; border-radius: 24px; }
+  .days { display: flex; overflow-x: auto; margin: 14px -16px 4px; padding: 2px 16px 6px; scroll-padding: 16px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .days::-webkit-scrollbar { display: none; }
+  .day { flex: 0 0 74px; scroll-snap-align: start; }
+  .works { margin-top: 48px; }
+  .track { margin: 18px -16px 0; padding: 0 16px; scroll-padding: 16px; gap: 12px; }
+  .track li { width: min(76vw, 300px); }
+}
+@media (max-width: 480px) { .form .primary { width: 100%; } }

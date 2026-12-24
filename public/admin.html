@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Nikanails</title>
 <link rel="icon" href="icon.svg">
@@ -20,32 +20,42 @@
 
 <div class="admin" id="admin" hidden>
   <header class="top">
-    <h1><img src="icon.svg" alt="" width="30" height="30"> <span data-t="schedule"></span></h1>
+    <h1><img src="icon.svg" alt="" width="30" height="30"> <span id="studio"></span></h1>
     <nav><div class="langs"></div> <a href="/" data-t="open_site"></a> <button class="quiet" id="logout" data-t="logout"></button></nav>
   </header>
   <div id="setup"></div>
   <p class="error" id="error" role="alert" hidden></p>
 
   <div class="columns">
-    <section class="panel" data-t-label="hours_label">
+    <div class="main">
+    <section class="panel" data-tab="schedule" data-t-label="hours_label">
       <div class="week-nav">
         <button class="round" id="prev" data-t-label="prev_week">‹</button>
         <h2 id="week-title" aria-live="polite"></h2>
         <button class="round" id="next" data-t-label="next_week">›</button>
         <button class="quiet" id="today" data-t="this_week"></button>
       </div>
-      <p class="hint" data-t="grid_help"></p>
+      <p class="hint wide" data-t="grid_help"></p>
+      <p class="hint phone" data-t="grid_help_phone"></p>
       <div class="grid" id="grid"></div>
+      <button class="day-toggle phone" id="day-toggle"></button>
       <div class="legend"><span class="open" data-t="open"></span><span class="closed" data-t="closed"></span><span class="busy" data-t="busy"></span></div>
       <button class="quiet" id="copy" data-t="copy_week"></button>
     </section>
 
+    <section class="panel" data-tab="portfolio" aria-labelledby="t-pf">
+      <h2 id="t-pf" data-t="portfolio"></h2>
+      <p class="hint" id="no-posts" data-t="no_posts"></p>
+      <ul class="posts" id="posts"></ul>
+      <button class="primary" id="add-post" data-t="add_post"></button>
+    </section>
+    </div>
     <div class="side">
-    <section class="panel" aria-labelledby="t-up">
+    <section class="panel" data-tab="bookings" aria-labelledby="t-up">
       <h2 id="t-up" data-t="upcoming"></h2>
       <ul class="upcoming" id="upcoming"></ul>
     </section>
-    <section class="panel" aria-labelledby="t-sv">
+    <section class="panel" data-tab="services" aria-labelledby="t-sv">
       <h2 id="t-sv" data-t="services"></h2>
       <ul id="services"></ul>
       <button class="primary" id="add-service" data-t="add_service"></button>
@@ -53,6 +63,25 @@
     </div>
   </div>
 </div>
+
+<nav class="tabs" id="tabs" data-t-label="sections" hidden>
+  <button data-go="schedule" data-t="schedule"></button><button data-go="bookings" data-t="tab_bookings"></button><button data-go="services" data-t="services"></button><button data-go="portfolio" data-t="portfolio"></button>
+</nav>
+
+<dialog id="post-dialog" aria-labelledby="pd-title">
+  <button type="button" class="x" data-close data-t-label="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  <form id="post-form">
+    <h2 id="pd-title"></h2>
+    <img class="preview" id="pd-preview" alt="" hidden>
+    <label class="pick" id="pd-pick"><input type="file" name="file" accept="image/*"><span data-t="choose_photo"></span></label>
+    <label class="field"><span data-t="caption_ru"></span> <input name="caption_ru" maxlength="200"></label>
+    <label class="field"><span data-t="caption_cs"></span> <input name="caption_cs" maxlength="200"></label>
+    <label class="field"><span data-t="caption_en"></span> <input name="caption_en" maxlength="200"></label>
+    <p class="hint" data-t="captions_help"></p>
+    <p class="error" id="pd-error" role="alert" hidden></p>
+    <div class="actions"><button class="primary" id="pd-save" data-t="save"></button><button type="button" class="quiet" id="pd-remove"></button></div>
+  </form>
+</dialog>
 
 <dialog id="booking-dialog" aria-labelledby="bd-title">
   <button type="button" class="x" data-close data-t-label="close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>

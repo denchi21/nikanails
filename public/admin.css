@@ -3,7 +3,7 @@
 h1 { font-size: 1.6rem; font-weight: 600; display: flex; align-items: center; gap: 12px; }
 .login .langs { background: var(--porcelain); }
 .panel { background: var(--bowl); border-radius: 24px; padding: 24px; }
-.side { display: grid; gap: 20px; align-content: start; }
+.main, .side { min-width: 0; display: grid; gap: 20px; align-content: start; }
 .admin { max-width: 1320px; margin: 0 auto; padding: 24px 28px 64px; }
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; margin-bottom: 20px; }
 .top nav { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
@@ -12,8 +12,8 @@ h1 { font-size: 1.6rem; font-weight: 600; display: flex; align-items: center; ga
 .columns > * { min-width: 0; }
 
 .week-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.round { width: 44px; height: 44px; border-radius: 50%; background: var(--porcelain); font-size: 1.4rem; line-height: 1; }
-.round:hover { background: var(--line); }
+.panel .round { background: var(--porcelain); font-size: 1.4rem; line-height: 1; }
+.panel .round:hover { background: var(--line); }
 .grid { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)); gap: 2px 4px; margin: 16px 0 12px; user-select: none; }
 .head { border-radius: 8px; padding: 6px 0; text-align: center; line-height: 1.2; position: sticky; top: 0; z-index: 3; background: var(--bowl); }
 .head b { display: block; font: 500 1.05rem/1.3 Unbounded, sans-serif; }
@@ -51,13 +51,53 @@ dialog form { display: grid; gap: 16px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin-top: 20px; }
 
 @media (min-width: 1000px) { .columns { grid-template-columns: 1fr 340px; } }
-@media (max-width: 600px) {
+.phone, .tabs { display: none; }
+.posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; margin-top: 16px; }
+.post { width: 100%; text-align: left; }
+.post img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--nail); border-radius: 80px 80px 12px 12px; }
+.post span { display: block; margin-top: 6px; font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.post:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.pick { position: relative; justify-self: start; border: 1.5px solid var(--ink); border-radius: 999px; padding: 11px 22px; font-weight: 600; cursor: pointer; }
+.pick:hover { background: var(--porcelain); }
+.pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.pick:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.preview { display: block; max-width: 100%; max-height: 260px; border-radius: 12px; justify-self: start; }
+
+/* Телефон: разделы переключаются внизу, расписание показывает один день */
+@media (max-width: 700px) {
+  .wide { display: none; }
+  .phone:not([hidden]) { display: block; }
+  .admin { padding: 14px 12px 96px; }
+  .top { margin-bottom: 14px; }
+  .top h1 { font-size: 1.25rem; }
+  .top nav { gap: 6px 18px; }
+  /* Подсказки о почте и календаре относятся к записям и не заслоняют расписание */
+  .admin:not([data-now=bookings]) #setup { display: none; }
+  .main, .side { display: contents; }
+  .panel { padding: 18px 16px; border-radius: 20px; }
+  .panel:not(.on) { display: none; }
   .week-nav h2 { flex: 1; font-size: 1rem; text-align: center; }
-  #today { width: 100%; text-align: left; }
-  .admin { padding: 18px 10px 48px; }
-  .panel { padding: 18px 12px; border-radius: 18px; }
-  .grid { grid-template-columns: 38px repeat(7, minmax(0, 1fr)); gap: 3px; }
-  .cell { height: 32px; }
-  .appt { padding: 3px; font-size: .7rem; }
-  .hour { font-size: .72rem; }
+  #today { width: 100%; text-align: center; padding: 2px 0; }
+
+  .grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px 4px; }
+  .hour, .cell:not(.sel), .appt:not(.sel) { display: none; }
+  .head { grid-column: calc(var(--i) + 1) !important; padding: 8px 0 12px; border-radius: 12px; background: var(--bowl); }
+  .head[data-past=true] { opacity: .5; }
+  .head.sel, .head.sel:hover:enabled { background: var(--ink); opacity: 1; }
+  .head.sel b, .head.sel span { color: #fff; }
+  .head.has::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--lacquer); }
+  .head.sel.has::after { background: var(--nail); }
+  .cell.sel, .appt.sel { grid-column: 1 / -1 !important; }
+  .cell { height: 44px; border-radius: 10px; text-align: left; padding: 0 14px; font-variant-numeric: tabular-nums; }
+  .cell::after { content: attr(data-state); }
+  .cell.open { font-weight: 600; }
+  .appt { border-radius: 12px; padding: 10px 14px; font-size: 1rem; }
+  .day-toggle { width: 100%; min-height: 48px; margin-bottom: 14px; border: 1.5px solid var(--ink); border-radius: 999px; font-weight: 600; }
+  .legend { display: none; }
+
+  .tabs:not([hidden]) { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--ink); }
+  .tabs button { min-height: 46px; border-radius: 12px; color: #d3dbea; font-size: .82rem; font-weight: 600; }
+  .tabs button[aria-pressed=true] { background: var(--bowl); color: var(--ink); }
+  .posts { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  dialog { padding: 22px 18px; }
 }

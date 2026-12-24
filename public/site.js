@@ -8,8 +8,14 @@ const COLORS = {
 };
 
 const FIRST_DAYS = 10;
-const state = { service: null, days: {}, date: null, start: null, all: false, services: [], studio: null, booked: null, status: 'loading' };
+const state = { service: null, days: {}, date: null, start: null, all: false, services: [], posts: [], studio: null, booked: null, status: 'loading' };
 let request = 0;
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// На телефоне следующий шаг оказывается ниже экрана, поэтому подводим к нему.
+function guide(node) {
+  if (matchMedia('(max-width: 859px)').matches) node.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
+}
 
 function press(box, button) {
   for (const b of box.children) b.setAttribute('aria-pressed', b === button);
@@ -23,7 +29,7 @@ function showDays() {
   if (state.date && !shown.includes(state.date)) shown.push(state.date);
   $('days').replaceChildren(...shown.map((date) => el('button', {
     class: 'day', type: 'button', 'aria-pressed': String(date === state.date), 'aria-label': longDate(date),
-    onclick: (e) => { state.date = date; state.start = null; press($('days'), e.currentTarget); showTimes(); },
+    onclick: (e) => { state.date = date; state.start = null; press($('days'), e.currentTarget); showTimes(); guide($('times')); },
   }, el('span', {}, fmtDate(date, { weekday: 'short' })), el('strong', {}, String(Number(date.slice(8)))),
   el('span', {}, fmtDate(date, { month: 'short' }).replace('.', '')))));
   $('more').hidden = state.all || dates.length <= shown.length;
@@ -35,7 +41,7 @@ function showTimes() {
     $('times-title').textContent = t('time_on', { date: longDate(state.date) });
     $('nails').replaceChildren(...state.days[state.date].map((start) => el('button', {
       class: 'nail', type: 'button', 'aria-pressed': String(start === state.start),
-      onclick: (e) => { state.start = start; $('error').hidden = true; press($('nails'), e.currentTarget); showForm(); },
+      onclick: (e) => { state.start = start; $('error').hidden = true; press($('nails'), e.currentTarget); showForm(); guide($('form')); },
     }, hhmm(start))));
   }
   showForm();
@@ -124,7 +130,39 @@ function redraw() {
   showDays();
   showTimes();
   if (state.booked) showDone();
+  showWorks();
 }
+
+// --- портфолио: лента листается пальцем, стрелками на экране и на клавиатуре ---
+
+const track = $('track');
+function showWorks() {
+  $('works').hidden = !state.posts.length;
+  const at = track.scrollLeft;
+  track.replaceChildren(...state.posts.map((p, i) => {
+    const caption = pick(p.captions);
+    return el('li', {}, el('img', { src: `/photos/${p.id}.jpg`, alt: caption || t('work_photo', { n: i + 1 }), loading: 'lazy', decoding: 'async' }),
+      caption && el('p', {}, caption));
+  }));
+  track.scrollLeft = at;
+  updateArrows();
+}
+function updateArrows() {
+  $('prev').disabled = track.scrollLeft < 8;
+  $('next').disabled = track.scrollLeft > track.scrollWidth - track.clientWidth - 8;
+  $('prev').parentElement.hidden = $('prev').disabled && $('next').disabled;
+}
+function slide(direction) {
+  const [first, second] = track.children;
+  const step = second ? second.offsetLeft - first.offsetLeft : track.clientWidth;
+  // На широком экране листаем сразу на все видимые фото, кроме одного.
+  const count = Math.max(1, Math.floor(track.clientWidth / step) - 1);
+  track.scrollBy({ left: direction * step * count, behavior: calm() ? 'auto' : 'smooth' });
+}
+$('prev').addEventListener('click', () => slide(-1));
+$('next').addEventListener('click', () => slide(1));
+track.addEventListener('scroll', updateArrows, { passive: true });
+addEventListener('resize', updateArrows);
 
 $('more').addEventListener('click', () => { state.all = true; showDays(); });
 
@@ -169,8 +207,8 @@ setupLanguage(redraw);
 redraw();
 
 try {
-  const { studio, services } = await api('/api/info');
-  Object.assign(state, { studio, services, service: services[0] ?? null });
+  const { studio, services, posts } = await api('/api/info');
+  Object.assign(state, { studio, services, posts, service: services[0] ?? null });
   $('brand').textContent = studio.name;
   $('contacts').append(...[
     studio.address && el('span', {}, studio.address),

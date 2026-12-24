@@ -38,6 +38,9 @@ export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) 
       in_calendar INTEGER NOT NULL DEFAULT 0,
       sync_error TEXT NOT NULL DEFAULT ''
     );
+    CREATE TABLE IF NOT EXISTS posts (
+      id TEXT PRIMARY KEY, captions TEXT NOT NULL, created_at TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date);
   `);
 
@@ -160,6 +163,17 @@ export function openStore(file, { tz, minNoticeHours, now = () => new Date() }) 
         for (let i = 0; i < 7; i++) add.run(addDays(to, i), addDays(from, i));
       });
     },
+
+    // Портфолио, новые посты первыми.
+    posts: () => db.prepare('SELECT id, captions FROM posts ORDER BY created_at DESC, rowid DESC').all()
+      .map((p) => ({ ...p, captions: JSON.parse(p.captions) })),
+    addPost: (id, captions) => db.prepare('INSERT INTO posts (id, captions, created_at) VALUES (?, ?, ?)')
+      .run(id, JSON.stringify(captions), now().toISOString()),
+    editPost(id, captions) {
+      const r = db.prepare('UPDATE posts SET captions = ? WHERE id = ?').run(JSON.stringify(captions), id);
+      if (!r.changes) throw new UserError('post_gone', 404);
+    },
+    removePost: (id) => db.prepare('DELETE FROM posts WHERE id = ?').run(id).changes > 0,
 
     // Записи, по которым ещё могут быть неотправленные письма или события календаря.
     unsynced: () => db.prepare(`SELECT * FROM bookings WHERE date >= ? AND (

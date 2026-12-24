@@ -108,3 +108,14 @@ test('база первой версии получает переводы и н
   }
   rmSync(dir, { recursive: true });
 });
+
+test('портфолио: новые посты первыми, подпись меняется, пост удаляется', () => {
+  const { store } = setup();
+  store.addPost('p1', { ru: 'Первый' });
+  store.addPost('p2', {});
+  store.editPost('p1', { cs: 'První' });
+  assert.deepEqual(store.posts(), [{ id: 'p2', captions: {} }, { id: 'p1', captions: { cs: 'První' } }]);
+  assert.equal(store.removePost('p2'), true);
+  assert.equal(store.removePost('p2'), false);
+  assert.throws(() => store.editPost('p2', {}), /post_gone/);
+});

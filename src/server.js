@@ -7,11 +7,13 @@ import { calendarReady, config, mailReady } from './config.js';
 import * as calendar from './calendar.js';
 import * as mail from './mail.js';
 import { LANGS } from './names.js';
+import { MAX_UPLOAD, openPhotos } from './photos.js';
 import { UserError, openStore } from './store.js';
 import { createSync } from './sync.js';
 import { STEP, isDate, toLocal } from './time.js';
 
 const store = openStore(join(config.dataDir, 'nikanails.db'), config);
+const photos = openPhotos(config.dataDir);
 const sync = createSync({ store, mail: mailReady && mail, calendar: calendarReady && calendar });
 sync();
 setInterval(sync, 5 * 60000).unref();
@@ -73,13 +75,13 @@ function cellList(v) {
   return v;
 }
 
-async function readJson(req) {
+async function readJson(req, limit) {
   // Требование JSON вместе с SameSite не даёт чужому сайту отправить форму от имени админа.
   if (!req.headers['content-type']?.startsWith('application/json')) throw new UserError('bad_request', 415);
   let size = 0;
   const chunks = [];
   for await (const c of req) {
-    if ((size += c.length) > 65536) throw new UserError('bad_request', 413);
+    if ((size += c.length) > limit) throw new UserError('too_big', 413);
     chunks.push(c);
   }
   let body;
@@ -90,8 +92,10 @@ async function readJson(req) {
 
 // --- маршруты ---
 
+const captions = (body) => Object.fromEntries(LANGS.map((l) => [l, oneLine(body[`caption_${l}`], 200)]));
+
 const publicRoutes = {
-  'GET /api/info': () => ({ studio: config.studio, services: store.services(), today: toLocal(new Date(), config.tz).date }),
+  'GET /api/info': () => ({ studio: config.studio, services: store.services(), posts: store.posts(), today: toLocal(new Date(), config.tz).date }),
   'GET /api/availability': ({ query }) => store.availability(Number(query.get('service'))),
 
   'POST /api/book': ({ req, body }) => {
@@ -129,7 +133,7 @@ const publicRoutes = {
 const adminRoutes = {
   'GET /api/admin/state': ({ query }) => ({
     ...store.week(needDate(query.get('from'))),
-    upcoming: store.upcoming(), services: store.services(), studio: config.studio,
+    upcoming: store.upcoming(), services: store.services(), posts: store.posts(), studio: config.studio,
     now: toLocal(new Date(), config.tz), mailReady, calendarReady, ownerEmail: config.mail.owner,
   }),
   'POST /api/admin/cells': ({ body }) => { store.setCells(cellList(body.cells), body.open === true); return {}; },
@@ -148,8 +152,30 @@ const adminRoutes = {
     store.saveService(s);
     return {};
   },
+  'POST /api/admin/post': async ({ body }) => {
+    if (body.id) { store.editPost(text(body.id, 40), captions(body)); return {}; }
+    const id = typeof body.photo === 'string' && await photos.save(body.photo);
+    if (!id) throw new UserError('photo');
+    try { store.addPost(id, captions(body)); } catch (e) { await photos.remove(id); throw e; }
+    return {};
+  },
+  'POST /api/admin/post-remove': async ({ body }) => {
+    const id = text(body.id, 40);
+    if (store.removePost(id)) await photos.remove(id);
+    return {};
+  },
   'POST /api/admin/service-remove': ({ body }) => { store.removeService(Number(body.id)); return {}; },
 };
+
+async function servePhoto(res, path) {
+  const id = /^\/photos\/([0-9a-f-]{36})\.jpg$/.exec(path)?.[1];
+  if (!id) return false;
+  let data;
+  try { data = await photos.read(id); } catch { return false; }
+  res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable' });
+  res.end(data);
+  return true;
+}
 
 async function serveFile(res, path) {
   const file = path === '/' ? 'index.html' : path === '/admin' ? 'admin.html' : path.slice(1);
@@ -164,7 +190,7 @@ async function serveFile(res, path) {
 }
 
 const server = createServer(async (req, res) => {
-  res.setHeader('content-security-policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+  res.setHeader('content-security-policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
   res.setHeader('x-content-type-options', 'nosniff');
   res.setHeader('referrer-policy', 'same-origin');
   const json = (status, value) => {
@@ -178,10 +204,10 @@ const server = createServer(async (req, res) => {
     if (isAdminRoute && !isAdmin(req)) throw new UserError('login', 401);
     const route = isAdminRoute ? adminRoutes[key] : Object.hasOwn(publicRoutes, key) && publicRoutes[key];
     if (route) {
-      const body = req.method === 'POST' ? await readJson(req) : null;
+      const body = req.method === 'POST' ? await readJson(req, key === 'POST /api/admin/post' ? MAX_UPLOAD : 65536) : null;
       return json(200, await route({ req, res, body, query: url.searchParams }));
     }
-    if (req.method === 'GET' && await serveFile(res, url.pathname)) return;
+    if (req.method === 'GET' && (await servePhoto(res, url.pathname) || await serveFile(res, url.pathname))) return;
     json(404, { error: 'not_found' });
   } catch (e) {
     if (!(e instanceof UserError)) console.error(e);
