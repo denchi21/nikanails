@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -177,11 +177,17 @@ async function servePhoto(res, path) {
   return true;
 }
 
-async function serveFile(res, path) {
+// Страницы читаются один раз при запуске. Если обновить файлы и не перезапустить сайт,
+// он целиком работает на прежней версии, а не смешивает новые страницы со старым сервером.
+const files = new Map(readdirSync(publicDir, { recursive: true })
+  .map((f) => f.replaceAll('\\', '/'))
+  .filter((f) => Object.hasOwn(TYPES, extname(f)))
+  .map((f) => [f, readFileSync(join(publicDir, f))]));
+
+function serveFile(res, path) {
   const file = path === '/' ? 'index.html' : path === '/admin' ? 'admin.html' : path.slice(1);
-  if (!/^(fonts\/)?[\w-]+\.(html|css|js|svg|woff2|txt)$/.test(file)) return false;
-  let data;
-  try { data = await readFile(join(publicDir, file)); } catch { return false; }
+  const data = files.get(file);
+  if (!data) return false;
   const ext = extname(file);
   res.setHeader('content-type', TYPES[ext]);
   res.setHeader('cache-control', ext === '.woff2' ? 'public, max-age=31536000, immutable' : 'no-cache');
@@ -207,7 +213,7 @@ const server = createServer(async (req, res) => {
       const body = req.method === 'POST' ? await readJson(req, key === 'POST /api/admin/post' ? MAX_UPLOAD : 65536) : null;
       return json(200, await route({ req, res, body, query: url.searchParams }));
     }
-    if (req.method === 'GET' && (await servePhoto(res, url.pathname) || await serveFile(res, url.pathname))) return;
+    if (req.method === 'GET' && (await servePhoto(res, url.pathname) || serveFile(res, url.pathname))) return;
     json(404, { error: 'not_found' });
   } catch (e) {
     if (!(e instanceof UserError)) console.error(e);
